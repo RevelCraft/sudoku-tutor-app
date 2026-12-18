@@ -14,7 +14,7 @@ import { solveBacktrack } from './solver/backtrack';
 import { LEVELS, techniqueName, type Target } from './generator/generate';
 import type { FromWorker } from './generator/worker';
 import { TECHNIQUES } from './solver';
-import { initTutor, openTutor, onCellTap, tutorView } from './ui/tutor';
+import { initTutor, openTutor, closeTutor, onCellTap, tutorView } from './ui/tutor';
 
 const COLORS = 6;
 let game: Game = load() ?? start(PUZZLES[0].id);
@@ -23,6 +23,7 @@ let notesMode = false;
 let colorMode = false;
 let activeColor = 1; // 0 = clear
 let locked = 0;
+let lockMode = false; // digit-first mode stays on after a digit is finished
 const settings = loadSettings();
 let solCache: { key: string; grid: number[] } | null = null;
 function solutionFor(givens: number[]): number[] {
@@ -96,7 +97,7 @@ function render() {
   }
   const counts = Array(10).fill(0);
   game.values.forEach((v) => counts[v]++);
-  if (locked && counts[locked] >= 9) locked = 0; // digit finished: release the lock
+  if (locked && counts[locked] >= 9) locked = 0; // digit finished: drop the digit, keep the mode
   const sv = locked && !colorMode ? locked : selected >= 0 ? game.values[selected] : 0;
 
   for (let i = 0; i < 81; i++) {
@@ -148,6 +149,7 @@ function render() {
     k.classList.toggle('small', notesMode && !colorMode);
     k.classList.toggle('lock', d === locked && !colorMode);
   });
+  padEl.classList.toggle('lockmode', lockMode && !locked && !colorMode);
   $('notes').classList.toggle('on', notesMode);
   $('nbadge').textContent = notesMode ? 'ON' : 'OFF';
   $('color').classList.toggle('on', colorMode);
@@ -202,6 +204,12 @@ function digit(d: number) {
   else changed(placeDigit(game, selected, d));
 }
 
+// Same digit again leaves digit-first mode; any other digit switches to it.
+function setLock(d: number) {
+  if (locked === d) { locked = 0; lockMode = false; }
+  else { locked = d; lockMode = true; }
+}
+
 // Hold a number to lock it (digit-first mode). Tap: normal entry, or switch/unlock while locked.
 const HOLD_MS = 450;
 let holdTimer = 0, held = false;
@@ -212,7 +220,7 @@ padEl.addEventListener('pointerdown', (e) => {
   holdTimer = window.setTimeout(() => {
     held = true;
     const d = +k.dataset.d!;
-    locked = locked === d ? 0 : d;
+    setLock(d);
     navigator.vibrate?.(15);
     render();
   }, HOLD_MS);
@@ -227,7 +235,7 @@ padEl.addEventListener('click', (e) => {
   if (!k) return;
   if (held) { held = false; return; }
   const d = +k.dataset.d!;
-  if (locked && !colorMode) { locked = locked === d ? 0 : d; render(); return; }
+  if (lockMode && !colorMode) { setLock(d); render(); return; }
   digit(d);
 });
 trayEl.addEventListener('click', (e) => {
@@ -278,6 +286,7 @@ const TECH_OPTIONS = TECHNIQUES.filter((t) => !t.id.endsWith('single'));
 function showNew() {
   const inProgress = !game.solved && game.history.length > 0;
   const o = overlay(`<h2>New game</h2><p>${inProgress ? 'This replaces your current game.' : 'Choose a level or a technique to practice.'}</p>
+    ${game.history.length ? `<button class="opt" data-restart>Restart this puzzle<span>Clear your digits, notes and colors. Keeps the same puzzle.</span></button>` : ''}
     <div class="sect">Difficulty</div>
     ${LEVELS.map((l) => `<button class="opt" data-level="${l.id}">${l.name}<span>${l.detail}</span></button>`).join('')}
     <div class="sect">Needs technique</div>
@@ -296,6 +305,21 @@ function showNew() {
     o.remove(); generateGame({ kind: 'technique', technique: b.dataset.tech as never }, techniqueName(b.dataset.tech as never));
   });
   o.querySelector<HTMLButtonElement>('[data-x]')!.onclick = () => o.remove();
+  const r = o.querySelector<HTMLButtonElement>('[data-restart]');
+  if (r) r.onclick = () => { o.remove(); confirmRestart(); };
+}
+
+function confirmRestart() {
+  const o = overlay(`<h2>Restart puzzle?</h2><p>Your digits, notes, colors and timer reset. You can't undo this.</p>
+    <button class="primary" data-yes>Restart</button><button class="ghost" data-x>Cancel</button>`, true);
+  o.querySelector<HTMLButtonElement>('[data-x]')!.onclick = () => o.remove();
+  o.querySelector<HTMLButtonElement>('[data-yes]')!.onclick = () => {
+    const fresh = newGame(game.id, game.name, game.givens.join(''));
+    if (game.used) fresh.used = game.used;
+    game = fresh; selected = -1; locked = 0;
+    if (tutorView.open) closeTutor();
+    save(game); o.remove(); render();
+  };
 }
 
 const TIME_LIMIT_MS = 60000;

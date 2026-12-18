@@ -1,0 +1,297 @@
+import '@fontsource/inter/400.css';
+import '@fontsource/inter/500.css';
+import '@fontsource/inter/600.css';
+import '@fontsource/inter/700.css';
+import './style.css';
+import {
+  type Game, newGame, placeDigit, toggleNote, erase, undo, setCellColor, setNoteColor,
+  noteColorOf, hasNote, conflicts, row, col, box,
+} from './core/board';
+import { PUZZLES } from './core/puzzles';
+import { save, load } from './storage';
+import { LEVELS, techniqueName, type Target } from './generator/generate';
+import type { FromWorker } from './generator/worker';
+import { TECHNIQUES } from './solver';
+import { initTutor, openTutor, onCellTap, tutorView } from './ui/tutor';
+
+const COLORS = 6;
+let game: Game = load() ?? start(PUZZLES[0].id);
+let selected = -1;
+let notesMode = false;
+let colorMode = false;
+let activeColor = 1; // 0 = clear
+
+function start(id: string): Game {
+  const p = PUZZLES.find((x) => x.id === id)!;
+  return newGame(p.id, p.name, p.grid.replace(/\./g, '0'));
+}
+
+// ---------- icons ----------
+const ic = (d: string) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const ICON = {
+  undo: ic('<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>'),
+  erase: ic('<path d="m7 21-4.3-4.3a1 1 0 0 1 0-1.4l10-10a1 1 0 0 1 1.4 0l5.6 5.6a1 1 0 0 1 0 1.4L12 20.6"/><path d="M7 21h14"/><path d="m5.5 11.5 7 7"/>'),
+  notes: ic('<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>'),
+  color: ic('<circle cx="13.5" cy="6.5" r="1.2"/><circle cx="17.5" cy="10.5" r="1.2"/><circle cx="8.5" cy="7.5" r="1.2"/><circle cx="6.5" cy="12.5" r="1.2"/><path d="M12 2a10 10 0 0 0 0 20c.9 0 1.7-.8 1.7-1.7 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1 0-.9.8-1.7 1.7-1.7h2A5.6 5.6 0 0 0 22 11c0-5-4.5-9-10-9Z"/>'),
+};
+
+// ---------- layout ----------
+const app = document.getElementById('app')!;
+app.innerHTML = `
+<div class="app">
+  <header class="top">
+    <div class="title">Sudoku · <b id="pname"></b></div>
+    <div class="right"><span class="timer" id="timer">0:00</span><button class="newbtn" id="tutor">Tutor</button><button class="newbtn" id="new">New</button></div>
+  </header>
+  <div class="grid" id="grid"></div>
+  <div class="controls">
+    <button class="ctl" id="undo">${ICON.undo}<span class="lbl">Undo</span></button>
+    <button class="ctl" id="erase">${ICON.erase}<span class="lbl">Erase</span></button>
+    <button class="ctl" id="notes">${ICON.notes}<span class="badge" id="nbadge">OFF</span><span class="lbl">Notes</span></button>
+    <button class="ctl" id="color">${ICON.color}<span class="lbl">Color</span></button>
+  </div>
+  <div class="tray hidden" id="tray"></div>
+  <div class="trayhint hidden" id="trayhint">Tap a pencil mark to color it. Tap a selected cell again to color the whole cell.</div>
+  <div class="pad" id="pad"></div>
+  <section class="tutor" id="tpanel"></section>
+</div>`;
+
+const $ = (id: string) => document.getElementById(id)!;
+const gridEl = $('grid'), padEl = $('pad'), trayEl = $('tray');
+
+const cells: HTMLDivElement[] = [];
+for (let i = 0; i < 81; i++) {
+  const c = document.createElement('div');
+  c.className = 'cell';
+  c.dataset.i = String(i);
+  gridEl.appendChild(c);
+  cells.push(c);
+}
+for (let d = 1; d <= 9; d++) {
+  const k = document.createElement('button');
+  k.className = 'key'; k.dataset.d = String(d); k.textContent = String(d);
+  padEl.appendChild(k);
+}
+for (let c = 1; c <= COLORS; c++) trayEl.insertAdjacentHTML('beforeend', `<button class="sw" data-c="${c}" style="background:var(--c${c})"></button>`);
+trayEl.insertAdjacentHTML('beforeend', `<button class="sw clear" data-c="0" aria-label="Clear color"></button>`);
+
+// ---------- render ----------
+function render() {
+  const bad = conflicts(game.values);
+  const sv = selected >= 0 ? game.values[selected] : 0;
+  const counts = Array(10).fill(0);
+  game.values.forEach((v) => counts[v]++);
+
+  for (let i = 0; i < 81; i++) {
+    const el = cells[i];
+    const v = game.values[i];
+    const cls = ['cell'];
+    if (col(i) % 3 === 2 && col(i) < 8) cls.push('bc');
+    if (row(i) % 3 === 2 && row(i) < 8) cls.push('bb');
+    if (selected >= 0) {
+      if (i === selected) cls.push('sel');
+      else if (sv && v === sv) cls.push('same');
+      else if (row(i) === row(selected) || col(i) === col(selected) || box(i) === box(selected)) cls.push('peer');
+    }
+    if (bad.has(i) && !game.givens[i]) cls.push('badcell');
+    if (tutorView.open) {
+      if (tutorView.pattern.includes(i)) cls.push('tp');
+      if (tutorView.selection.includes(i)) cls.push('tsel');
+      if (tutorView.flagged.includes(i)) cls.push('tflag');
+    }
+    el.className = cls.join(' ');
+
+    let html = game.cellColor[i] ? `<div class="tint" style="background:var(--c${game.cellColor[i]})"></div>` : '';
+    const elimHere = tutorView.open ? tutorView.elims.filter((e) => e.cell === i).map((e) => e.digit) : [];
+    if (v) {
+      html += `<span class="val${game.givens[i] ? ' given' : ''}${bad.has(i) ? ' bad' : ''}">${v}</span>`;
+    } else if (game.notes[i] || elimHere.length) {
+      html += '<div class="notes">';
+      for (let d = 1; d <= 9; d++) {
+        if (elimHere.includes(d)) { html += `<div class="n elim"><span>${d}</span></div>`; continue; }
+        if (!hasNote(game, i, d)) { html += '<div class="n"></div>'; continue; }
+        const nc = noteColorOf(game, i, d);
+        const cls2 = nc ? 'n col' : sv === d ? 'n hit' : 'n';
+        html += `<div class="${cls2}"><span${nc ? ` style="background:var(--c${nc})"` : ''}>${d}</span></div>`;
+      }
+      html += '</div>';
+    }
+    el.innerHTML = html;
+  }
+
+  padEl.querySelectorAll<HTMLButtonElement>('.key').forEach((k) => {
+    const d = +k.dataset.d!;
+    k.classList.toggle('done', counts[d] >= 9);
+    k.classList.toggle('small', notesMode && !colorMode);
+  });
+  $('notes').classList.toggle('on', notesMode);
+  $('nbadge').textContent = notesMode ? 'ON' : 'OFF';
+  $('color').classList.toggle('on', colorMode);
+  trayEl.classList.toggle('hidden', !colorMode);
+  $('trayhint').classList.toggle('hidden', !colorMode);
+  trayEl.querySelectorAll<HTMLButtonElement>('.sw').forEach((s) => s.classList.toggle('sel', +s.dataset.c! === activeColor));
+  $('pname').textContent = game.name;
+  document.querySelector('.app')!.classList.toggle('tutoring', tutorView.open);
+  renderTimer();
+}
+
+function renderTimer() {
+  const s = game.elapsed, h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+  $('timer').textContent = (h ? `${h}:${String(m).padStart(2, '0')}` : `${m}`) + `:${String(sec).padStart(2, '0')}`;
+}
+
+function changed(did: boolean) {
+  if (!did) return;
+  save(game);
+  render();
+  if (game.solved) showSolved();
+}
+
+// ---------- input ----------
+gridEl.addEventListener('click', (e) => {
+  const el = (e.target as HTMLElement).closest<HTMLDivElement>('.cell');
+  if (!el) return;
+  const i = +el.dataset.i!;
+  if (tutorView.open) { onCellTap(i); return; }
+  const wasSelected = selected === i;
+  selected = i;
+  if (colorMode) {
+    // Which 3x3 note slot was tapped?
+    const r = el.getBoundingClientRect();
+    const d = Math.min(2, Math.floor(((e.clientY - r.top) / r.height) * 3)) * 3 + Math.min(2, Math.floor(((e.clientX - r.left) / r.width) * 3)) + 1;
+    if (!game.values[i] && hasNote(game, i, d)) changed(setNoteColor(game, i, d, activeColor));
+    // Blank area: first tap selects, second tap colors the cell. Stops accidental cell coloring.
+    else if (wasSelected) changed(setCellColor(game, i, activeColor));
+  }
+  render();
+});
+
+function digit(d: number) {
+  if (selected < 0) return;
+  if (colorMode) changed(setNoteColor(game, selected, d, activeColor));
+  else if (notesMode) changed(toggleNote(game, selected, d));
+  else changed(placeDigit(game, selected, d));
+}
+
+padEl.addEventListener('click', (e) => {
+  const k = (e.target as HTMLElement).closest<HTMLButtonElement>('.key');
+  if (k) digit(+k.dataset.d!);
+});
+trayEl.addEventListener('click', (e) => {
+  const s = (e.target as HTMLElement).closest<HTMLButtonElement>('.sw');
+  if (s) { activeColor = +s.dataset.c!; render(); }
+});
+$('undo').onclick = () => changed(undo(game));
+$('erase').onclick = () => {
+  if (selected >= 0) changed(erase(game, selected));
+};
+$('notes').onclick = () => { notesMode = !notesMode; colorMode = false; render(); };
+$('color').onclick = () => { colorMode = !colorMode; render(); };
+$('new').onclick = showNew;
+$('tutor').onclick = () => { if (!tutorView.open) openTutor(); };
+initTutor({ game: () => game, render, panel: $('tpanel') });
+
+document.addEventListener('keydown', (e) => {
+  if (document.querySelector('.overlay') || tutorView.open) return;
+  if (e.key >= '1' && e.key <= '9') digit(+e.key);
+  else if (e.key === 'Backspace' || e.key === 'Delete') $('erase').click();
+  else if (e.key === 'n') $('notes').click();
+  else if (e.key === 'c') $('color').click();
+  else if (e.key === 'z' && (e.ctrlKey || e.metaKey)) $('undo').click();
+  else if (e.key.startsWith('Arrow') && selected >= 0) {
+    const r = row(selected), c = col(selected);
+    const map: Record<string, number> = {
+      ArrowUp: ((r + 8) % 9) * 9 + c, ArrowDown: ((r + 1) % 9) * 9 + c,
+      ArrowLeft: r * 9 + (c + 8) % 9, ArrowRight: r * 9 + (c + 1) % 9,
+    };
+    selected = map[e.key]; render();
+  } else return;
+  e.preventDefault();
+});
+
+// ---------- sheets ----------
+function overlay(html: string, center = false, closable = true) {
+  const o = document.createElement('div');
+  o.className = 'overlay' + (center ? ' center' : '');
+  o.innerHTML = `<div class="sheet">${html}</div>`;
+  if (closable) o.addEventListener('click', (e) => { if (e.target === o) o.remove(); });
+  document.body.appendChild(o);
+  return o;
+}
+
+const TECH_OPTIONS = TECHNIQUES.filter((t) => !t.id.endsWith('single'));
+
+function showNew() {
+  const inProgress = !game.solved && game.history.length > 0;
+  const o = overlay(`<h2>New game</h2><p>${inProgress ? 'This replaces your current game.' : 'Choose a level or a technique to practice.'}</p>
+    <div class="sect">Difficulty</div>
+    ${LEVELS.map((l) => `<button class="opt" data-level="${l.id}">${l.name}<span>${l.detail}</span></button>`).join('')}
+    <div class="sect">Needs technique</div>
+    <div class="chips">${TECH_OPTIONS.map((t) => `<button class="chip" data-tech="${t.id}">${t.name}</button>`).join('')}</div>
+    <div class="sect">Test puzzles</div>
+    <div class="chips">${PUZZLES.map((p) => `<button class="chip" data-id="${p.id}">${p.name}</button>`).join('')}</div>
+    <button class="ghost" data-x>Cancel</button>`);
+  o.querySelector('.sheet')!.classList.add('scroll');
+  o.querySelectorAll<HTMLButtonElement>('[data-id]').forEach((b) => b.onclick = () => {
+    game = start(b.dataset.id!); selected = -1; save(game); o.remove(); render();
+  });
+  o.querySelectorAll<HTMLButtonElement>('[data-level]').forEach((b) => b.onclick = () => {
+    o.remove(); generateGame({ kind: 'level', level: b.dataset.level as never }, b.firstChild!.textContent!);
+  });
+  o.querySelectorAll<HTMLButtonElement>('[data-tech]').forEach((b) => b.onclick = () => {
+    o.remove(); generateGame({ kind: 'technique', technique: b.dataset.tech as never }, techniqueName(b.dataset.tech as never));
+  });
+  o.querySelector<HTMLButtonElement>('[data-x]')!.onclick = () => o.remove();
+}
+
+const TIME_LIMIT_MS = 60000;
+
+function generateGame(target: Target, label: string) {
+  const worker = new Worker(new URL('./generator/worker.ts', import.meta.url), { type: 'module' });
+  const o = overlay(`<h2>Finding a puzzle</h2><p>${target.kind === 'level' ? `${label} difficulty` : `Needs ${label}`}</p>
+    <div class="big" data-count>0</div><p class="small" data-status>puzzles checked</p>
+    <button class="ghost" data-x>Cancel</button>`, true, false); // only Cancel closes it, so the worker always stops
+  const stop = () => { worker.terminate(); o.remove(); };
+  o.querySelector<HTMLButtonElement>('[data-x]')!.onclick = stop;
+  worker.onmessage = (e: MessageEvent<FromWorker>) => {
+    const m = e.data;
+    if (m.type === 'progress') {
+      o.querySelector('[data-count]')!.textContent = String(m.attempts);
+      o.querySelector('[data-status]')!.textContent = `puzzles checked · ${Math.round(m.elapsedMs / 1000)}s`;
+    } else if (m.type === 'found') {
+      stop();
+      game = newGame(m.givens.join(''), label, m.givens.join(''));
+      game.used = m.used;
+      selected = -1; save(game); render();
+    } else {
+      stop();
+      const g = overlay(`<h2>Too rare</h2><p>No puzzle needing ${label} turned up in ${m.attempts} tries (${Math.round(m.elapsedMs / 1000)}s). This technique is rare in random puzzles. Try again, or practice a related one.</p>
+        <button class="primary" data-n>Back</button>`, true);
+      g.querySelector<HTMLButtonElement>('[data-n]')!.onclick = () => { g.remove(); showNew(); };
+    }
+  };
+  worker.postMessage({ target, seed: (Math.random() * 2 ** 31) | 0, timeLimitMs: TIME_LIMIT_MS });
+}
+
+function showSolved() {
+  const o = overlay(`<h2>Solved</h2><div class="big">${$('timer').textContent}</div><p>${game.name}</p>
+    <button class="primary" data-n>New game</button><button class="ghost" data-x>View board</button>`, true);
+  o.querySelector<HTMLButtonElement>('[data-n]')!.onclick = () => { o.remove(); showNew(); };
+  o.querySelector<HTMLButtonElement>('[data-x]')!.onclick = () => o.remove();
+}
+
+// ---------- timer ----------
+setInterval(() => {
+  if (document.visibilityState !== 'visible' || game.solved || document.querySelector('.overlay')) return;
+  game.elapsed++;
+  renderTimer();
+  if (game.elapsed % 5 === 0) save(game);
+}, 1000);
+document.addEventListener('visibilitychange', () => save(game));
+window.addEventListener('pagehide', () => save(game));
+
+// ---------- offline ----------
+if ('serviceWorker' in navigator && import.meta.env.PROD) navigator.serviceWorker.register('./sw.js');
+
+render();
+if (game.solved) showSolved();

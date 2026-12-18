@@ -1,0 +1,34 @@
+export type TechniqueId =
+  | 'naked-single' | 'hidden-single' | 'naked-pair' | 'naked-triple' | 'hidden-pair' | 'hidden-triple'
+  | 'pointing' | 'box-line' | 'x-wing' | 'skyscraper' | 'xy-wing';
+
+/** values: 81 digits (0 = empty). cands: 81 bitmasks (bit d-1 = candidate d); 0 for filled cells. */
+export interface Board { values: number[]; cands: number[] }
+
+export interface CellDigit { cell: number; digit: number }
+
+export interface Instance {
+  technique: TechniqueId;
+  name: string;
+  digits: number[];       // digits the pattern is about
+  cells: number[];        // the cells that form the pattern
+  elims: CellDigit[];     // candidates it removes
+  places: CellDigit[];    // digits it places (singles)
+  explanation: string;    // plain English, real cell names
+}
+
+export interface CheckResult {
+  ok: boolean;
+  technique: TechniqueId;
+  failures: string[];     // plain-English reasons it fails (empty when ok)
+  note?: string;          // extra info, e.g. "valid but removes nothing"
+  instance?: Instance;    // the instance when ok
+  score: number;          // 0-1, how close the cells come to this pattern
+}
+
+export interface Technique {
+  id: TechniqueId;
+  name: string;
+  find(b: Board): Instance[];
+  check(b: Board, cells: number[]): CheckResult;
+}

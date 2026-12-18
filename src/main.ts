@@ -119,6 +119,7 @@ function render() {
       if (tutorView.pattern.includes(i)) cls.push('tp');
       if (tutorView.selection.includes(i)) cls.push('tsel');
       if (tutorView.flagged.includes(i)) cls.push('tflag');
+      if (tutorView.focus === i) cls.push('tfocus');
     }
     el.className = cls.join(' ');
 

@@ -10,8 +10,8 @@ import { openLibrary } from './library';
 /** Techniques the tutor covers so far. Add ids here as they're tested. */
 export const TUTOR_TECHS: TechniqueId[] = ['pointing', 'naked-pair', 'hidden-pair', 'x-wing', 'skyscraper', 'xy-wing'];
 
-export interface TutorView { open: boolean; pattern: number[]; elims: CellDigit[]; selection: number[]; flagged: number[] }
-export const tutorView: TutorView = { open: false, pattern: [], elims: [], selection: [], flagged: [] };
+export interface TutorView { open: boolean; pattern: number[]; elims: CellDigit[]; selection: number[]; flagged: number[]; focus: number }
+export const tutorView: TutorView = { open: false, pattern: [], elims: [], selection: [], flagged: [], focus: -1 };
 
 interface Ctx { game: () => Game; render: () => void; panel: HTMLElement }
 let ctx: Ctx;
@@ -33,7 +33,7 @@ const cap = (s: string) => (/^r\dc\d/.test(s) ? s : s.charAt(0).toUpperCase() + 
 /** Escape for HTML and capitalize the first letter. */
 const esc = (s: string) => cap(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]!));
 const learn = (id: TechniqueId) => `<span class="t-learn" role="button" data-learn="${id}">How ${techniqueById(id).name} works ›</span>`;
-const clearMarks = () => { tutorView.pattern = []; tutorView.elims = []; tutorView.flagged = []; };
+const clearMarks = () => { tutorView.pattern = []; tutorView.elims = []; tutorView.flagged = []; tutorView.focus = -1; };
 
 export function openTutor() { tutorView.open = true; tab = 'scan'; active = -1; tutorView.selection = []; clearMarks(); draw(); }
 export function closeTutor() { tutorView.open = false; tutorView.selection = []; clearMarks(); ctx.render(); }
@@ -100,11 +100,12 @@ function itemHtml(x: Instance & { warning?: string }, idx: number) {
 function scanHtml() {
   runScan();
   const c = scanCache!;
+  tutorView.flagged = [...new Set(c.issues.map((i) => i.cell))];
   let h = '';
   if (c.issues.length) {
     h += `<div class="t-sect warn">Note problems (${c.issues.length})</div>`;
-    h += c.issues.slice(0, 6).map((i) => `<button class="t-issue" data-cell="${i.cell}">${esc(i.text)}</button>`).join('');
-    if (c.issues.length > 6) h += `<div class="t-muted">and ${c.issues.length - 6} more.</div>`;
+    h += `<div class="t-muted">Outlined in red on the board. Tap one to find it.</div>`;
+    h += c.issues.map((i) => `<button class="t-issue${i.cell === tutorView.focus ? ' on' : ''}" data-cell="${i.cell}">${esc(i.text)}</button>`).join('');
   }
   if (c.filledIn > 0) h += `<div class="t-muted">${c.filledIn} empty ${c.filledIn === 1 ? 'cell has' : 'cells have'} no notes. I used their full candidates.</div>`;
   h += `<div class="t-sect">On your notes</div>`;
@@ -124,11 +125,17 @@ function wireScan() {
     const idx = +b.dataset.item!;
     active = active === idx ? -1 : idx;
     const x = active < 0 ? null : active >= 1000 ? c.fullOnly[active - 1000] : c.items[active];
-    tutorView.pattern = x?.cells ?? []; tutorView.elims = x?.elims ?? []; tutorView.flagged = [];
+    tutorView.pattern = x?.cells ?? []; tutorView.elims = x?.elims ?? []; tutorView.focus = -1;
     draw();
   });
   p.querySelectorAll<HTMLButtonElement>('[data-cell]').forEach((b) => b.onclick = () => {
-    clearMarks(); active = -1; tutorView.flagged = [+b.dataset.cell!]; ctx.render();
+    // Keep every problem outlined; fill the one being read.
+    const cell = +b.dataset.cell!;
+    tutorView.pattern = []; tutorView.elims = []; active = -1;
+    tutorView.focus = tutorView.focus === cell ? -1 : cell;
+    p.querySelectorAll('.t-item.open').forEach((el) => el.classList.remove('open'));
+    p.querySelectorAll('.t-issue').forEach((el) => el.classList.toggle('on', +(el as HTMLElement).dataset.cell! === tutorView.focus));
+    ctx.render();
   });
 }
 

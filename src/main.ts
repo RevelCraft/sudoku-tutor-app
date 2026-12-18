@@ -20,6 +20,7 @@ let selected = -1;
 let notesMode = false;
 let colorMode = false;
 let activeColor = 1; // 0 = clear
+let locked = 0;      // digit-first mode: 0 = off, else the locked digit
 
 function start(id: string): Game {
   const p = PUZZLES.find((x) => x.id === id)!;
@@ -78,7 +79,7 @@ trayEl.insertAdjacentHTML('beforeend', `<button class="sw clear" data-c="0" aria
 // ---------- render ----------
 function render() {
   const bad = conflicts(game.values);
-  const sv = selected >= 0 ? game.values[selected] : 0;
+  const sv = locked && !colorMode ? locked : selected >= 0 ? game.values[selected] : 0;
   const counts = Array(10).fill(0);
   game.values.forEach((v) => counts[v]++);
 
@@ -123,6 +124,7 @@ function render() {
     const d = +k.dataset.d!;
     k.classList.toggle('done', counts[d] >= 9);
     k.classList.toggle('small', notesMode && !colorMode);
+    k.classList.toggle('lock', d === locked && !colorMode);
   });
   $('notes').classList.toggle('on', notesMode);
   $('nbadge').textContent = notesMode ? 'ON' : 'OFF';
@@ -162,6 +164,11 @@ gridEl.addEventListener('click', (e) => {
     if (!game.values[i] && hasNote(game, i, d)) changed(setNoteColor(game, i, d, activeColor));
     // Blank area: first tap selects, second tap colors the cell. Stops accidental cell coloring.
     else if (wasSelected) changed(setCellColor(game, i, activeColor));
+  } else if (locked) {
+    // Digit-first: tap a cell to enter the locked digit (or note). Same digit again removes it.
+    if (notesMode) changed(toggleNote(game, i, locked));
+    else if (game.values[i] === locked) changed(erase(game, i));
+    else changed(placeDigit(game, i, locked));
   }
   render();
 });
@@ -173,9 +180,33 @@ function digit(d: number) {
   else changed(placeDigit(game, selected, d));
 }
 
+// Hold a number to lock it (digit-first mode). Tap: normal entry, or switch/unlock while locked.
+const HOLD_MS = 450;
+let holdTimer = 0, held = false;
+padEl.addEventListener('pointerdown', (e) => {
+  const k = (e.target as HTMLElement).closest<HTMLButtonElement>('.key');
+  if (!k || colorMode) return;
+  held = false;
+  holdTimer = window.setTimeout(() => {
+    held = true;
+    const d = +k.dataset.d!;
+    locked = locked === d ? 0 : d;
+    navigator.vibrate?.(15);
+    render();
+  }, HOLD_MS);
+});
+const cancelHold = () => clearTimeout(holdTimer);
+padEl.addEventListener('pointerup', cancelHold);
+padEl.addEventListener('pointerleave', cancelHold);
+padEl.addEventListener('pointercancel', cancelHold);
+padEl.addEventListener('contextmenu', (e) => e.preventDefault());
 padEl.addEventListener('click', (e) => {
   const k = (e.target as HTMLElement).closest<HTMLButtonElement>('.key');
-  if (k) digit(+k.dataset.d!);
+  if (!k) return;
+  if (held) { held = false; return; }
+  const d = +k.dataset.d!;
+  if (locked && !colorMode) { locked = locked === d ? 0 : d; render(); return; }
+  digit(d);
 });
 trayEl.addEventListener('click', (e) => {
   const s = (e.target as HTMLElement).closest<HTMLButtonElement>('.sw');

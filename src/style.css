@@ -123,3 +123,5 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .n.elim { position: relative; }
 .n.elim span { color: var(--bad); font-weight: 700; background: none; }
 .n.elim::after { content: ""; position: absolute; left: -6%; right: -6%; top: calc(50% - 1px); height: 2px; background: var(--bad); transform: rotate(-45deg); }
+.key.lock { background: var(--accent); color: #fff; }
+.key.lock:active { background: var(--accent); }

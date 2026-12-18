@@ -35,7 +35,7 @@ const esc = (s: string) => cap(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<':
 const learn = (id: TechniqueId) => `<span class="t-learn" role="button" data-learn="${id}">How ${techniqueById(id).name} works ›</span>`;
 const clearMarks = () => { tutorView.pattern = []; tutorView.elims = []; tutorView.flagged = []; tutorView.focus = -1; };
 
-export function openTutor() { tutorView.open = true; tab = 'scan'; active = -1; tutorView.selection = []; clearMarks(); draw(); }
+export function openTutor() { tutorView.open = true; tab = 'check'; active = -1; tutorView.selection = []; clearMarks(); draw(); }
 export function closeTutor() { tutorView.open = false; tutorView.selection = []; clearMarks(); ctx.render(); }
 
 export function onCellTap(i: number) {

@@ -9,6 +9,8 @@ import {
 } from './core/board';
 import { PUZZLES } from './core/puzzles';
 import { save, load } from './storage';
+import { loadSettings, saveSettings } from './settings';
+import { solveBacktrack } from './solver/backtrack';
 import { LEVELS, techniqueName, type Target } from './generator/generate';
 import type { FromWorker } from './generator/worker';
 import { TECHNIQUES } from './solver';
@@ -20,7 +22,15 @@ let selected = -1;
 let notesMode = false;
 let colorMode = false;
 let activeColor = 1; // 0 = clear
-let locked = 0;      // digit-first mode: 0 = off, else the locked digit
+let locked = 0;
+const settings = loadSettings();
+let solCache: { key: string; grid: number[] } | null = null;
+function solutionFor(givens: number[]): number[] {
+  const key = givens.join('');
+  if (!solCache || solCache.key !== key) solCache = { key, grid: solveBacktrack(givens) ?? givens };
+  return solCache.grid;
+}
+      // digit-first mode: 0 = off, else the locked digit
 
 function start(id: string): Game {
   const p = PUZZLES.find((x) => x.id === id)!;
@@ -42,7 +52,7 @@ app.innerHTML = `
 <div class="app">
   <header class="top">
     <div class="title">Sudoku · <b id="pname"></b></div>
-    <div class="right"><span class="timer" id="timer">0:00</span><button class="newbtn" id="tutor">Tutor</button><button class="newbtn" id="new">New</button></div>
+    <div class="right"><span class="timer" id="timer">0:00</span><button class="newbtn" id="tutor">Tutor</button><button class="newbtn" id="new">New</button><button class="gear" id="settings" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg></button></div>
   </header>
   <div class="grid" id="grid"></div>
   <div class="controls">
@@ -79,6 +89,11 @@ trayEl.insertAdjacentHTML('beforeend', `<button class="sw clear" data-c="0" aria
 // ---------- render ----------
 function render() {
   const bad = conflicts(game.values);
+  // Mistake warnings: also mark placed digits that don't match the solution.
+  if (settings.mistakes) {
+    const sol = solutionFor(game.givens);
+    for (let i = 0; i < 81; i++) if (!game.givens[i] && game.values[i] && game.values[i] !== sol[i]) bad.add(i);
+  }
   const counts = Array(10).fill(0);
   game.values.forEach((v) => counts[v]++);
   if (locked && counts[locked] >= 9) locked = 0; // digit finished: release the lock
@@ -225,6 +240,7 @@ $('erase').onclick = () => {
 $('notes').onclick = () => { notesMode = !notesMode; colorMode = false; render(); };
 $('color').onclick = () => { colorMode = !colorMode; render(); };
 $('new').onclick = showNew;
+$('settings').onclick = showSettings;
 $('tutor').onclick = () => { if (!tutorView.open) openTutor(); };
 initTutor({ game: () => game, render, panel: $('tpanel') });
 
@@ -308,6 +324,17 @@ function generateGame(target: Target, label: string) {
     }
   };
   worker.postMessage({ target, seed: (Math.random() * 2 ** 31) | 0, timeLimitMs: TIME_LIMIT_MS });
+}
+
+function showSettings() {
+  const o = overlay(`<h2>Settings</h2>
+    <label class="setting"><div><b>Mistake warnings</b><span>Mark a digit in red when it doesn't match the solution.</span></div>
+      <input type="checkbox" class="switch" data-mistakes ${settings.mistakes ? 'checked' : ''}></label>
+    <button class="ghost" data-x>Done</button>`);
+  o.querySelector<HTMLInputElement>('[data-mistakes]')!.onchange = (e) => {
+    settings.mistakes = (e.target as HTMLInputElement).checked; saveSettings(settings); render();
+  };
+  o.querySelector<HTMLButtonElement>('[data-x]')!.onclick = () => o.remove();
 }
 
 function showSolved() {

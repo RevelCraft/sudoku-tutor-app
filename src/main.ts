@@ -89,7 +89,11 @@ function render() {
     const cls = ['cell'];
     if (col(i) % 3 === 2 && col(i) < 8) cls.push('bc');
     if (row(i) % 3 === 2 && row(i) < 8) cls.push('bb');
-    if (selected >= 0) {
+    const lockView = locked && !colorMode;
+    if (lockView) {
+      // Digit-first mode: only the locked digit is highlighted, not the last tapped cell.
+      if (v === locked) cls.push('same');
+    } else if (selected >= 0) {
       if (i === selected) cls.push('sel');
       else if (sv && v === sv) cls.push('same');
       else if (row(i) === row(selected) || col(i) === col(selected) || box(i) === box(selected)) cls.push('peer');

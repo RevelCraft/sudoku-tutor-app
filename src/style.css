@@ -40,7 +40,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .n { display: flex; align-items: center; justify-content: center; font-size: clamp(9px, 2.6vw, 12.5px);
   font-weight: 500; color: var(--ink-2); line-height: 1; }
 .n span { display: inline-flex; align-items: center; justify-content: center; width: 86%; height: 86%; border-radius: 50%; }
-.n.hit span { color: var(--ink); font-weight: 700; background: rgba(47,91,211,.16); }
+.n.hit span { color: #fff; font-weight: 700; background: var(--accent); }
 .n.col span { color: #fff; font-weight: 700; }
 
 .controls { margin-top: 2px; display: grid; grid-template-columns: repeat(4, 1fr); padding: 0 4px; }

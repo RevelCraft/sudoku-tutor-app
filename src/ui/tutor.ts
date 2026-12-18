@@ -8,7 +8,7 @@ import { cellName } from '../solver/util';
 import { openLibrary } from './library';
 
 /** Techniques the tutor covers so far. Add ids here as they're tested. */
-export const TUTOR_TECHS: TechniqueId[] = ['pointing', 'x-wing', 'skyscraper', 'xy-wing'];
+export const TUTOR_TECHS: TechniqueId[] = ['pointing', 'naked-pair', 'hidden-pair', 'x-wing', 'skyscraper', 'xy-wing'];
 
 export interface TutorView { open: boolean; pattern: number[]; elims: CellDigit[]; selection: number[]; flagged: number[] }
 export const tutorView: TutorView = { open: false, pattern: [], elims: [], selection: [], flagged: [] };
@@ -151,7 +151,12 @@ function checkHtml() {
     <button class="chip${pick === 'unknown' ? ' on' : ''}" data-pick="unknown">I don't know the name</button></div>
     <button class="primary" data-check${sel.length ? '' : ' disabled'}>Check</button>`;
   if (lastResult?.kind === 'one') h += `<div class="t-result">${resultHtml(lastResult.r, '')}</div>`;
-  if (lastResult?.kind === 'unknown') {
+  if (lastResult?.kind === 'unknown' && lastResult.list.filter((r) => r.ok).length > 1) {
+    // The same cells can form more than one valid pattern. Show each one.
+    const oks = lastResult.list.filter((r) => r.ok);
+    h += `<div class="t-result"><div class="t-verdict yes">These cells match ${oks.length} techniques.</div>` +
+      oks.map((r) => `<div class="t-sub">${resultHtml(r, techniqueById(r.technique).name)}</div>`).join('') + '</div>';
+  } else if (lastResult?.kind === 'unknown') {
     const [top, ...rest] = lastResult.list;
     const name = techniqueById(top.technique).name;
     h += `<div class="t-result">${resultHtml(top, top.ok ? `This is a ${name}.` : `Closest match: ${name}.`)}`;
@@ -170,11 +175,13 @@ function wireCheck() {
     if (pick === 'unknown') {
       const list = TUTOR_TECHS.map((t) => checkIdea(g.values, g.notes, sol(), cells, t))
         .sort((a, b) => Number(b.ok) - Number(a.ok) || b.score - a.score);
-      lastResult = { kind: 'unknown', list };
+      // When several patterns hold, drop the ones that remove nothing (unless all of them do).
+      const useful = list.filter((r) => r.ok && !r.note);
+      lastResult = { kind: 'unknown', list: useful.length ? [...useful, ...list.filter((r) => !r.ok)] : list };
     } else lastResult = { kind: 'one', r: checkIdea(g.values, g.notes, sol(), cells, pick) };
-    const r = lastResult.kind === 'one' ? lastResult.r : lastResult.list[0];
-    tutorView.pattern = r.ok ? r.instance!.cells : [];
-    tutorView.elims = r.ok ? r.instance!.elims : [];
+    const shown = lastResult.kind === 'one' ? [lastResult.r] : lastResult.list.filter((r) => r.ok);
+    tutorView.pattern = [...new Set(shown.filter((r) => r.ok).flatMap((r) => r.instance!.cells))];
+    tutorView.elims = shown.filter((r) => r.ok).flatMap((r) => r.instance!.elims);
     draw();
     p.querySelector('.t-result')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };

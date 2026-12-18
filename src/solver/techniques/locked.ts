@@ -10,7 +10,7 @@ function make(b: Board, id: TechniqueId, source: Unit, target: Unit, d: number, 
   const label = id === 'pointing' && cells.length === 3 ? 'Pointing Triple' : name;
   return {
     technique: id, name: label, digits: [d], cells, elims, places: [],
-    explanation: `In ${unitName(source)}, ${d} can only go in ${list(cells)}, which all sit in ${unitName(target)}. ` +
+    explanation: `In ${unitName(source)}, ${d} can only go in ${list(cells)}, which ${cells.length === 2 ? 'both' : 'all'} sit in ${unitName(target)}. ` +
       `So ${d} must be in ${unitName(target)} inside ${unitName(source)}. Remove ${d} from the rest of ${unitName(target)}` +
       (elims.length ? `: ${list(elims.map((e) => e.cell))}.` : '.'),
   };

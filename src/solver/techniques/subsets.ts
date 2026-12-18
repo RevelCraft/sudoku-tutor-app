@@ -61,6 +61,12 @@ function naked(n: number): Technique {
 }
 
 // ---------- hidden subsets ----------
+/** "2 and 8 from r4c5, and 3, 5 and 9 from r6c5" */
+function byCell(elims: { cell: number; digit: number }[]): string {
+  const cells = [...new Set(elims.map((e) => e.cell))];
+  const parts = cells.map((c) => `${digitList(elims.filter((e) => e.cell === c).map((e) => e.digit))} from ${cellName(c)}`);
+  return parts.length > 1 ? `${parts.slice(0, -1).join(', ')}, and ${parts[parts.length - 1]}` : parts[0];
+}
 function hiddenInstance(b: Board, unitIdx: number, cells: number[], ds: number[], id: TechniqueId, name: string): Instance {
   const u = UNITS[unitIdx];
   const keep = maskOf(ds);
@@ -69,7 +75,7 @@ function hiddenInstance(b: Board, unitIdx: number, cells: number[], ds: number[]
   return {
     technique: id, name, digits: ds, cells, elims, places: [],
     explanation: `In ${unitName(u)}, ${digitList(ds)} can only go in ${list(cells)}. ` +
-      `Those cells must hold ${digitList(ds)}, so their other candidates go` + (elims.length ? `: ${elimText(elims)}.` : '.'),
+      `Those cells must hold ${digitList(ds)}, so their other candidates go` + (elims.length ? `: remove ${byCell(elims)}.` : '.'),
   };
 }
 

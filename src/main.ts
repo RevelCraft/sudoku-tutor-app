@@ -79,9 +79,10 @@ trayEl.insertAdjacentHTML('beforeend', `<button class="sw clear" data-c="0" aria
 // ---------- render ----------
 function render() {
   const bad = conflicts(game.values);
-  const sv = locked && !colorMode ? locked : selected >= 0 ? game.values[selected] : 0;
   const counts = Array(10).fill(0);
   game.values.forEach((v) => counts[v]++);
+  if (locked && counts[locked] >= 9) locked = 0; // digit finished: release the lock
+  const sv = locked && !colorMode ? locked : selected >= 0 ? game.values[selected] : 0;
 
   for (let i = 0; i < 81; i++) {
     const el = cells[i];
@@ -127,6 +128,7 @@ function render() {
   padEl.querySelectorAll<HTMLButtonElement>('.key').forEach((k) => {
     const d = +k.dataset.d!;
     k.classList.toggle('done', counts[d] >= 9);
+    k.disabled = counts[d] >= 9; // all 9 placed: the key can't be tapped or held
     k.classList.toggle('small', notesMode && !colorMode);
     k.classList.toggle('lock', d === locked && !colorMode);
   });
@@ -189,7 +191,7 @@ const HOLD_MS = 450;
 let holdTimer = 0, held = false;
 padEl.addEventListener('pointerdown', (e) => {
   const k = (e.target as HTMLElement).closest<HTMLButtonElement>('.key');
-  if (!k || colorMode) return;
+  if (!k || k.disabled || colorMode) return;
   held = false;
   holdTimer = window.setTimeout(() => {
     held = true;

@@ -1,0 +1,127 @@
+// Technique library text. One entry per solver technique.
+import type { TechniqueId } from '../solver/types';
+
+export interface Entry {
+  id: TechniqueId;
+  level: 'Easy' | 'Medium' | 'Hard' | 'Expert';
+  summary: string;
+  spot: string[];   // how to spot it, step by step
+  why: string;      // why the elimination is safe
+}
+
+export const ENTRIES: Entry[] = [
+  {
+    id: 'naked-single', level: 'Easy',
+    summary: 'A cell has only one candidate left. That digit is the answer for the cell.',
+    spot: [
+      'Look for a cell with one note.',
+      'Without notes: pick an empty cell and list the digits already in its row, column, and box. If 8 different digits show up, the ninth goes in the cell.',
+    ],
+    why: 'Every other digit already appears somewhere the cell can see, so the last one is the only option.',
+  },
+  {
+    id: 'hidden-single', level: 'Easy',
+    summary: 'Inside one row, column, or box, a digit fits in only one cell. The cell may still show other candidates, which is why it hides.',
+    spot: [
+      'Pick a digit and one box.',
+      'Cross out every cell in the box that already sees that digit in its row or column.',
+      'If one empty cell is left, the digit goes there.',
+      'Repeat for rows and columns. Boxes usually give the most.',
+    ],
+    why: 'Every row, column, and box needs each digit exactly once. With only one place left, the digit must go there.',
+  },
+  {
+    id: 'pointing', level: 'Medium',
+    summary: 'Inside a box, every candidate for a digit sits in the same row (or column). Remove that digit from the rest of that row outside the box.',
+    spot: [
+      'Pick a box and a digit with 2 or 3 candidates in it.',
+      'Check whether those candidates line up in one row or one column.',
+      'If they do, look along that line outside the box. Any candidate for the digit there can go.',
+    ],
+    why: 'The box needs the digit somewhere, and every option is on that line. So the line gets its copy of the digit inside this box, and no other cell on the line can have it.',
+  },
+  {
+    id: 'box-line', level: 'Medium',
+    summary: 'Inside a row (or column), every candidate for a digit sits in the same box. Remove that digit from the rest of that box.',
+    spot: [
+      'Pick a row or column and a digit with 2 or 3 candidates in it.',
+      'Check whether those candidates all fall in one box.',
+      'If they do, any other candidate for the digit in that box, off the line, can go.',
+    ],
+    why: 'The line needs the digit, and every option is in this box. So the box gets its copy from that line, and the box\'s other cells can\'t have it. It is the reverse of a pointing pair.',
+  },
+  {
+    id: 'naked-pair', level: 'Hard',
+    summary: 'Two cells in the same row, column, or box hold the same two candidates and nothing else. Remove those two digits from every other cell in that unit.',
+    spot: [
+      'Look for cells with exactly two notes.',
+      'Find two in the same unit with the same pair, for example {3,8} and {3,8}.',
+      'Remove 3 and 8 from the other cells of every unit the two cells share. If they share a row and a box, clear both.',
+    ],
+    why: 'The two cells must hold those two digits between them, in some order. That uses up both digits for the unit.',
+  },
+  {
+    id: 'naked-triple', level: 'Hard',
+    summary: 'Three cells in one unit whose candidates, combined, are only three digits. Remove those digits from the rest of the unit.',
+    spot: [
+      'Look for cells with 2 or 3 notes in the same unit.',
+      'Find three whose notes together use only three digits. A cell does not need all three: {1,2}, {2,3}, {1,3} counts.',
+      'Remove those three digits from the other cells of the unit.',
+    ],
+    why: 'Three cells, three digits. The cells must use up exactly those digits, so nothing else in the unit can have them.',
+  },
+  {
+    id: 'hidden-pair', level: 'Hard',
+    summary: 'In one unit, two digits can only go in the same two cells. Those cells must hold those two digits, so clear their other candidates.',
+    spot: [
+      'Pick a unit and count where each digit can go.',
+      'Find two digits that each appear in exactly two cells, and the same two cells.',
+      'Remove every other candidate from those two cells.',
+    ],
+    why: 'Both digits have to go somewhere in the unit, and only these two cells can take them. The cells have no room left for anything else.',
+  },
+  {
+    id: 'hidden-triple', level: 'Hard',
+    summary: 'In one unit, three digits can only go in the same three cells. Clear every other candidate from those cells.',
+    spot: [
+      'Pick a unit and note where each digit can go.',
+      'Find three digits whose possible cells, combined, are the same three cells.',
+      'Remove everything else from those three cells.',
+    ],
+    why: 'Three digits must fit into three cells, so the cells are full with those digits.',
+  },
+  {
+    id: 'x-wing', level: 'Expert',
+    summary: 'For one digit, two rows each have exactly two candidates, and they sit in the same two columns. Remove the digit from the rest of those two columns. It also works with rows and columns swapped.',
+    spot: [
+      'Pick a digit. Find rows where it has exactly two candidates.',
+      'Look for two such rows whose candidates line up in the same two columns. The four cells form a rectangle.',
+      'Remove the digit from every other cell in those two columns.',
+    ],
+    why: 'Each row needs the digit once, in one of its two cells. Either way, the digit lands on opposite corners of the rectangle, one in each column. Both columns are covered, so their other cells can\'t have it.',
+  },
+  {
+    id: 'skyscraper', level: 'Expert',
+    summary: 'For one digit, two rows each have exactly two candidates. One end of each lines up in the same column, the other ends do not. Remove the digit from any cell that sees both of the unaligned ends.',
+    spot: [
+      'Pick a digit. Find two rows where it has exactly two candidates.',
+      'Check that one candidate in each row shares a column (the base) and the other two (the tops) do not.',
+      'Find cells that see both tops. Remove the digit from them.',
+      'Works the same with columns in place of rows.',
+    ],
+    why: 'The two bases share a column, so at most one of them holds the digit. If a base is empty, the top in that row must hold it. So at least one top holds the digit, and any cell that sees both tops can\'t.',
+  },
+  {
+    id: 'xy-wing', level: 'Expert',
+    summary: 'Three cells with two candidates each: a pivot {X,Y} and two pincers {X,Z} and {Y,Z}, each seeing the pivot. One pincer must be Z, so remove Z from cells that see both pincers.',
+    spot: [
+      'Look for cells with exactly two notes.',
+      'Pick one as the pivot, say {4,7}.',
+      'Find two cells it sees: one with 4 plus a third digit, one with 7 plus the same third digit, for example {4,2} and {7,2}.',
+      'Remove 2 from any cell that sees both pincers.',
+    ],
+    why: 'If the pivot is X, the {X,Z} pincer becomes Z. If the pivot is Y, the {Y,Z} pincer becomes Z. Either way one pincer is Z, so a cell that sees both can\'t be Z.',
+  },
+];
+
+export const entryFor = (id: TechniqueId) => ENTRIES.find((e) => e.id === id)!;

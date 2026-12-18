@@ -1,28 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { generate, mulberry } from '../src/generator/generate';
-import { fullBoard, cloneBoard } from '../src/solver/candidates';
-import { TECHNIQUES, apply } from '../src/solver';
+import { stuckAt } from './helpers';
 import { solveBacktrack } from '../src/solver/backtrack';
 import { scan, checkIdea } from '../src/solver/assist';
 import { TUTOR_TECHS } from '../src/ui/tutor';
-import type { Board, Instance } from '../src/solver/types';
-
-/** Generate puzzles and stop the solver at the first step that uses `tech`. Returns the board just before it. */
-export function stuckAt(tech: string, seed: number): { givens: number[]; board: Board; step: Instance } {
-  const r = mulberry(seed);
-  for (let n = 0; n < 2000; n++) {
-    const givens = generate(r);
-    const b = fullBoard(givens);
-    for (let k = 0; k < 300; k++) {
-      let step: Instance | undefined;
-      for (const t of TECHNIQUES) { step = t.find(b)[0]; if (step) break; }
-      if (!step) break;
-      if (step.technique === tech) return { givens, board: cloneBoard(b), step };
-      apply(b, step);
-    }
-  }
-  throw new Error('not found');
-}
 
 describe('tutor on real stuck boards', () => {
   for (const tech of TUTOR_TECHS) it(`${tech}: scan finds it, check confirms it, unknown-name picks it`, () => {

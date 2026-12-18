@@ -5,6 +5,7 @@ import { scan, checkIdea, type IdeaResult, type NoteIssue } from '../solver/assi
 import { techniqueById } from '../solver';
 import type { CellDigit, Instance, TechniqueId } from '../solver/types';
 import { cellName } from '../solver/util';
+import { openLibrary } from './library';
 
 /** Techniques the tutor covers so far. Add ids here as they're tested. */
 export const TUTOR_TECHS: TechniqueId[] = ['pointing', 'x-wing', 'skyscraper', 'xy-wing'];
@@ -27,9 +28,11 @@ const sol = () => {
   return solution.grid;
 };
 
-const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+// Capitalize the first letter, but leave cell names like r7c7 as they are.
+const cap = (s: string) => (/^r\dc\d/.test(s) ? s : s.charAt(0).toUpperCase() + s.slice(1));
 /** Escape for HTML and capitalize the first letter. */
 const esc = (s: string) => cap(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]!));
+const learn = (id: TechniqueId) => `<span class="t-learn" role="button" data-learn="${id}">How ${techniqueById(id).name} works ›</span>`;
 const clearMarks = () => { tutorView.pattern = []; tutorView.elims = []; tutorView.flagged = []; };
 
 export function openTutor() { tutorView.open = true; tab = 'scan'; active = -1; tutorView.selection = []; clearMarks(); draw(); }
@@ -54,13 +57,15 @@ function draw() {
         <button class="t-tab${tab === 'scan' ? ' on' : ''}" data-tab="scan">Scan my board</button>
         <button class="t-tab${tab === 'check' ? ' on' : ''}" data-tab="check">Check my idea</button>
       </div>
-      <button class="t-close" data-close aria-label="Close tutor">Done</button>
+      <div class="t-actions"><button class="t-close" data-lib>Library</button><button class="t-close" data-close aria-label="Close tutor">Done</button></div>
     </div>
     <div class="t-body">${tab === 'scan' ? scanHtml() : checkHtml()}</div>`;
   p.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach((b) => b.onclick = () => {
     tab = b.dataset.tab as 'scan' | 'check'; active = -1; clearMarks(); lastResult = null; draw();
   });
   p.querySelector<HTMLButtonElement>('[data-close]')!.onclick = closeTutor;
+  p.querySelector<HTMLButtonElement>('[data-lib]')!.onclick = () => openLibrary();
+  p.querySelectorAll<HTMLElement>('[data-learn]').forEach((b) => b.onclick = (e) => { e.stopPropagation(); openLibrary(b.dataset.learn as TechniqueId); });
   if (tab === 'scan') wireScan(); else wireCheck();
   ctx.render();
 }
@@ -88,7 +93,7 @@ function itemHtml(x: Instance & { warning?: string }, idx: number) {
   const open = idx === active;
   return `<button class="t-item${open ? ' open' : ''}" data-item="${idx}">
     <div class="t-row"><b>${x.name}</b><span>${x.digits.length === 1 ? `digit ${x.digits[0]}` : `{${x.digits.join('')}}`} · ${x.cells.map(cellName).join(' ')}</span></div>
-    ${open ? `<p>${esc(x.explanation)}</p>${x.warning ? `<p class="warn">${esc(x.warning)}</p>` : ''}` : ''}
+    ${open ? `<p>${esc(x.explanation)}</p>${x.warning ? `<p class="warn">${esc(x.warning)}</p>` : ''}${learn(x.technique)}` : ''}
   </button>`;
 }
 
@@ -135,7 +140,7 @@ function resultHtml(r: IdeaResult, heading: string) {
   else h += r.failures.map((f) => `<p>${esc(f)}</p>`).join('');
   if (r.note) h += `<p class="t-muted">${esc(r.note)}</p>`;
   if (r.diagnosis) h += `<p class="warn">${esc(r.diagnosis)}</p>`;
-  return h;
+  return h + learn(r.technique);
 }
 
 function checkHtml() {

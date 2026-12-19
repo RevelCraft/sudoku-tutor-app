@@ -95,6 +95,7 @@ function render() {
     const sol = solutionFor(game.givens);
     for (let i = 0; i < 81; i++) if (!game.givens[i] && game.values[i] && game.values[i] !== sol[i]) bad.add(i);
   }
+  if (doneGame !== game) { doneGame = game; doneBefore = finished(game); } // new or restarted game
   const counts = Array(10).fill(0);
   game.values.forEach((v) => counts[v]++);
   if (locked && counts[locked] >= 9) locked = 0; // digit finished: drop the digit, keep the mode
@@ -168,10 +169,25 @@ function renderTimer() {
   $('timer').textContent = (h ? `${h}:${String(m).padStart(2, '0')}` : `${m}`) + `:${String(sec).padStart(2, '0')}`;
 }
 
+// Digits with all 9 placed, for the haptic buzz when one is finished.
+const finished = (g: Game) => {
+  const c = Array(10).fill(0);
+  g.values.forEach((v) => c[v]++);
+  return new Set([1, 2, 3, 4, 5, 6, 7, 8, 9].filter((d) => c[d] >= 9));
+};
+let doneGame: Game | null = null, doneBefore = new Set<number>();
+
 function changed(did: boolean) {
   if (!did) return;
+  const now = finished(game);
+  const clash = conflicts(game.values);
+  // Buzz only when the 9th copy is in and none of that digit clashes.
+  const newlyDone = [...now].some((d) => !doneBefore.has(d) && !game.values.some((v, i) => v === d && clash.has(i)));
+  doneBefore = now;
   save(game);
   render();
+  if (game.solved) navigator.vibrate?.([40, 60, 40, 60, 120]);
+  else if (newlyDone) navigator.vibrate?.([35, 50, 35]);
   if (game.solved) showSolved();
 }
 

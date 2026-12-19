@@ -96,6 +96,7 @@ function render() {
     for (let i = 0; i < 81; i++) if (!game.givens[i] && game.values[i] && game.values[i] !== sol[i]) bad.add(i);
   }
   if (doneGame !== game) { doneGame = game; doneBefore = finished(game); } // new or restarted game
+  gridEl.classList.toggle('won', game.solved);
   const counts = Array(10).fill(0);
   game.values.forEach((v) => counts[v]++);
   if (locked && counts[locked] >= 9) locked = 0; // digit finished: drop the digit, keep the mode
@@ -182,13 +183,32 @@ function changed(did: boolean) {
   const now = finished(game);
   const clash = conflicts(game.values);
   // Buzz only when the 9th copy is in and none of that digit clashes.
-  const newlyDone = [...now].some((d) => !doneBefore.has(d) && !game.values.some((v, i) => v === d && clash.has(i)));
+  const newlyDone = [...now].find((d) => !doneBefore.has(d) && !game.values.some((v, i) => v === d && clash.has(i)));
   doneBefore = now;
   save(game);
   render();
-  if (game.solved) navigator.vibrate?.([40, 60, 40, 60, 120]);
-  else if (newlyDone) navigator.vibrate?.([35, 50, 35]);
-  if (game.solved) showSolved();
+  if (game.solved) { navigator.vibrate?.([40, 60, 40, 60, 120]); celebrate(); }
+  else if (newlyDone) { navigator.vibrate?.([35, 50, 35]); flashDigit(newlyDone); }
+}
+
+// Finished digit: its 9 cells pulse once.
+function flashDigit(d: number) {
+  gridEl.querySelectorAll<HTMLElement>('.cell').forEach((c, i) => {
+    if (game.values[i] !== d) return;
+    c.classList.remove('flash'); void c.offsetWidth; c.classList.add('flash');
+    c.addEventListener('animationend', () => c.classList.remove('flash'), { once: true });
+  });
+}
+
+// Solved: a wave sweeps the board from the top-left corner, then the result card opens.
+function celebrate() {
+  gridEl.querySelectorAll<HTMLElement>('.cell').forEach((c, i) => {
+    c.style.animationDelay = `${(row(i) + col(i)) * 45}ms`;
+    c.classList.add('wave');
+    c.addEventListener('animationend', () => { c.classList.remove('wave'); c.style.animationDelay = ''; }, { once: true });
+  });
+  gridEl.classList.add('won'); // render keeps it in step with game.solved
+  setTimeout(showSolved, 1300);
 }
 
 // ---------- input ----------
@@ -393,7 +413,7 @@ function showSettings() {
 }
 
 function showSolved() {
-  const o = overlay(`<h2>Solved</h2><div class="big">${$('timer').textContent}</div><p>${game.name}</p>
+  const o = overlay(`<div class="check">✓</div><h2>Solved</h2><div class="big">${$('timer').textContent}</div><p>${game.name}</p>
     <button class="primary" data-n>New game</button><button class="ghost" data-x>View board</button>`, true);
   o.querySelector<HTMLButtonElement>('[data-n]')!.onclick = () => { o.remove(); showNew(); };
   o.querySelector<HTMLButtonElement>('[data-x]')!.onclick = () => o.remove();

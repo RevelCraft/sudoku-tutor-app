@@ -182,3 +182,16 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 /* Note that can't be there: a digit in the same row, column or box rules it out. */
 .n.clash span { color: var(--bad); font-weight: 700; }
 .n.hit.clash span, .n.col.clash span { color: #fff; background: var(--bad) !important; }
+/* Finished digit pulse */
+@keyframes flash { 0% { background: var(--surface); } 35% { background: var(--accent); color: #fff; } 100% { } }
+.cell.flash { animation: flash .7s ease-out; }
+.cell.flash .val { animation: flashval .7s ease-out; }
+@keyframes flashval { 35% { color: #fff; transform: scale(1.15); } }
+/* Solved: wave across the board, then a green frame */
+@keyframes wave { 0% { } 40% { background: #CFE8D5; transform: scale(.92); } 100% { } }
+.cell.wave { animation: wave .55s ease-in-out both; }
+.grid.won { border-color: #2E8B57; box-shadow: 0 0 0 3px rgba(46,139,87,.25); transition: box-shadow .4s, border-color .4s; }
+.sheet .check { width: 56px; height: 56px; margin: 0 auto 10px; border-radius: 50%; background: #2E8B57; color: #fff;
+  display: flex; align-items: center; justify-content: center; font-size: 30px; font-weight: 700; animation: pop .45s cubic-bezier(.3,1.6,.5,1); }
+@keyframes pop { from { transform: scale(0); } to { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .cell.flash, .cell.flash .val, .cell.wave, .sheet .check { animation-duration: .01s; } }

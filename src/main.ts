@@ -4,7 +4,7 @@ import '@fontsource/inter/600.css';
 import '@fontsource/inter/700.css';
 import './style.css';
 import {
-  type Game, newGame, placeDigit, toggleNote, erase, undo, setCellColor, setNoteColor,
+  type Game, PEERS, newGame, placeDigit, toggleNote, erase, undo, setCellColor, setNoteColor,
   noteColorOf, hasNote, conflicts, row, col, box,
 } from './core/board';
 import { PUZZLES } from './core/puzzles';
@@ -134,7 +134,9 @@ function render() {
         if (elimHere.includes(d)) { html += `<div class="n elim"><span>${d}</span></div>`; continue; }
         if (!hasNote(game, i, d)) { html += '<div class="n"></div>'; continue; }
         const nc = noteColorOf(game, i, d);
-        const cls2 = nc ? 'n col' : sv === d ? 'n hit' : 'n';
+        // A note that a digit in the same row, column or box already rules out.
+        const clash = PEERS[i].some((q) => game.values[q] === d);
+        const cls2 = (nc ? 'n col' : sv === d ? 'n hit' : 'n') + (clash ? ' clash' : '');
         html += `<div class="${cls2}"><span${nc ? ` style="background:var(--c${nc})"` : ''}>${d}</span></div>`;
       }
       html += '</div>';

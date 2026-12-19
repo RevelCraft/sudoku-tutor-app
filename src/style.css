@@ -179,3 +179,6 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .pad.lockmode .key:not(:disabled) { box-shadow: inset 0 0 0 1.5px var(--accent); }
 /* Finished digits stay gray in every mode (notes mode used to override this). */
 .pad .key.done, .pad .key:disabled { color: var(--line); background: none; box-shadow: none; }
+/* Note that can't be there: a digit in the same row, column or box rules it out. */
+.n.clash span { color: var(--bad); font-weight: 700; }
+.n.hit.clash span, .n.col.clash span { color: #fff; background: var(--bad) !important; }

@@ -3,15 +3,25 @@ import type { Game } from '../core/board';
 import { solveBacktrack } from '../solver/backtrack';
 import { scan, checkIdea, type IdeaResult, type NoteIssue } from '../solver/assist';
 import { techniqueById } from '../solver';
-import type { CellDigit, Instance, TechniqueId } from '../solver/types';
+import type { CellDigit, Instance, Link, TechniqueId } from '../solver/types';
 import { cellName } from '../solver/util';
 import { openLibrary } from './library';
 
 /** Techniques the tutor covers so far. Add ids here as they're tested. */
-export const TUTOR_TECHS: TechniqueId[] = ['pointing', 'naked-pair', 'hidden-pair', 'x-wing', 'skyscraper', 'xy-wing'];
+export const TUTOR_TECHS: TechniqueId[] = ['pointing', 'naked-pair', 'hidden-pair', 'x-wing', 'skyscraper', 'xy-wing', 'simple-coloring', 'x-chain'];
 
-export interface TutorView { open: boolean; pattern: number[]; elims: CellDigit[]; selection: number[]; flagged: number[]; focus: number }
-export const tutorView: TutorView = { open: false, pattern: [], elims: [], selection: [], flagged: [], focus: -1 };
+export interface TutorView {
+  open: boolean; pattern: number[]; elims: CellDigit[]; selection: number[]; flagged: number[]; focus: number;
+  chain: { digit: number; links: Link[]; a: number[]; b: number[] } | null; // chain lines and color groups to draw
+}
+export const tutorView: TutorView = { open: false, pattern: [], elims: [], selection: [], flagged: [], focus: -1, chain: null };
+
+/** Chain lines and A/B groups for an instance, if it is a chain technique. */
+export function chainOf(x: Instance | null | undefined): TutorView['chain'] {
+  if (!x?.links) return null;
+  const g = x.groups;
+  return { digit: x.digits[0], links: x.links, a: g ? x.cells.filter((_, i) => g[i] === 0) : [], b: g ? x.cells.filter((_, i) => g[i] === 1) : [] };
+}
 
 interface Ctx { game: () => Game; render: () => void; panel: HTMLElement }
 let ctx: Ctx;
@@ -33,7 +43,7 @@ const cap = (s: string) => (/^r\dc\d/.test(s) ? s : s.charAt(0).toUpperCase() + 
 /** Escape for HTML and capitalize the first letter. */
 const esc = (s: string) => cap(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]!));
 const learn = (id: TechniqueId) => `<span class="t-learn" role="button" data-learn="${id}">How ${techniqueById(id).name} works ›</span>`;
-const clearMarks = () => { tutorView.pattern = []; tutorView.elims = []; tutorView.flagged = []; tutorView.focus = -1; };
+const clearMarks = () => { tutorView.chain = null; tutorView.pattern = []; tutorView.elims = []; tutorView.flagged = []; tutorView.focus = -1; };
 
 export function openTutor() { tutorView.open = true; tab = 'check'; active = -1; tutorView.selection = []; clearMarks(); draw(); }
 export function closeTutor() { tutorView.open = false; tutorView.selection = []; clearMarks(); ctx.render(); }
@@ -125,13 +135,13 @@ function wireScan() {
     const idx = +b.dataset.item!;
     active = active === idx ? -1 : idx;
     const x = active < 0 ? null : active >= 1000 ? c.fullOnly[active - 1000] : c.items[active];
-    tutorView.pattern = x?.cells ?? []; tutorView.elims = x?.elims ?? []; tutorView.focus = -1;
+    tutorView.pattern = x?.cells ?? []; tutorView.elims = x?.elims ?? []; tutorView.chain = chainOf(x); tutorView.focus = -1;
     draw();
   });
   p.querySelectorAll<HTMLButtonElement>('[data-cell]').forEach((b) => b.onclick = () => {
     // Keep every problem outlined; fill the one being read.
     const cell = +b.dataset.cell!;
-    tutorView.pattern = []; tutorView.elims = []; active = -1;
+    tutorView.pattern = []; tutorView.elims = []; tutorView.chain = null; active = -1;
     tutorView.focus = tutorView.focus === cell ? -1 : cell;
     p.querySelectorAll('.t-item.open').forEach((el) => el.classList.remove('open'));
     p.querySelectorAll('.t-issue').forEach((el) => el.classList.toggle('on', +(el as HTMLElement).dataset.cell! === tutorView.focus));
@@ -189,6 +199,7 @@ function wireCheck() {
     const shown = lastResult.kind === 'one' ? [lastResult.r] : lastResult.list.filter((r) => r.ok);
     tutorView.pattern = [...new Set(shown.filter((r) => r.ok).flatMap((r) => r.instance!.cells))];
     tutorView.elims = shown.filter((r) => r.ok).flatMap((r) => r.instance!.elims);
+    tutorView.chain = chainOf(shown.find((r) => r.ok && r.instance!.links)?.instance);
     draw();
     p.querySelector('.t-result')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };

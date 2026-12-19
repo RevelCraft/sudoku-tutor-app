@@ -2,11 +2,11 @@
 import { ENTRIES, entryFor } from '../library/content';
 import { EXAMPLES, type Example } from '../library/examples';
 import { techniqueById } from '../solver';
-import type { TechniqueId } from '../solver/types';
+import type { Instance, TechniqueId } from '../solver/types';
 import { has } from '../solver/util';
 
 // Techniques about one digit: the example shows only that digit's candidates.
-const ONE_DIGIT: TechniqueId[] = ['hidden-single', 'pointing', 'box-line', 'x-wing', 'skyscraper'];
+const ONE_DIGIT: TechniqueId[] = ['hidden-single', 'pointing', 'box-line', 'x-wing', 'skyscraper', 'simple-coloring', 'x-chain'];
 
 // Capitalize the first letter, but leave cell names like r7c7 as they are.
 const cap = (s: string) => (/^r\dc\d/.test(s) ? s : s.charAt(0).toUpperCase() + s.slice(1));
@@ -59,13 +59,13 @@ function showEntry(id: TechniqueId) {
     <h2>Why it works</h2>
     <p>${esc(e.why)}</p>
     <h2>Example</h2>
-    ${mini(id, ex)}
-    <p class="lib-cap">${ONE_DIGIT.includes(id) ? `Only candidate ${ex.digits[0]} is shown. ` : ''}Outlined: the pattern. Red slash: what it removes.${ex.places.length ? ' Green: the digit it places.' : ''}</p>
+    ${mini(id, ex, inst)}
+    <p class="lib-cap">${ONE_DIGIT.includes(id) ? `Only candidate ${ex.digits[0]} is shown. ` : ''}${inst?.links ? `Solid line: strong link. ${inst.links.some((l) => !l.strong) ? 'Dashed line: weak link. ' : ''}${inst.groups ? 'Orange: group A. Teal: group B. ' : ''}` : ''}Outlined: the pattern. Red slash: what it removes.${ex.places.length ? ' Green: the digit it places.' : ''}</p>
     ${inst ? `<p>${esc(cap(inst.explanation))}</p>` : ''}`;
   shell(t.name, body, true);
 }
 
-function mini(id: TechniqueId, ex: Example): string {
+function mini(id: TechniqueId, ex: Example, inst?: Instance): string {
   const focus = ONE_DIGIT.includes(id) ? ex.digits[0] : 0;
   const showNotes = new Set([...ex.cells, ...ex.elims.map((x) => x.cell)]);
   let h = '<div class="mini">';
@@ -75,6 +75,8 @@ function mini(id: TechniqueId, ex: Example): string {
     if (c % 3 === 2 && c < 8) cls.push('bc');
     if (r % 3 === 2 && r < 8) cls.push('bb');
     if (ex.cells.includes(i)) cls.push('tp');
+    const gi = inst?.groups ? inst.cells.indexOf(i) : -1;
+    if (gi >= 0) cls.push(inst!.groups![gi] ? 'cb' : 'ca');
     const v = +ex.values[i];
     let inner = '';
     if (v) inner = `<span class="mv">${v}</span>`;
@@ -97,5 +99,17 @@ function mini(id: TechniqueId, ex: Example): string {
     }
     h += `<div class="${cls.join(' ')}">${inner}</div>`;
   }
-  return h + '</div>';
+  h += '</div>';
+  if (!inst?.links) return h;
+  // Chain lines between cell centers (the one-digit view centers the digit).
+  const ctr = (i: number) => [(i % 9) + 0.5, Math.floor(i / 9) + 0.5];
+  const lines = inst.links.map((l) => {
+    const [a1, b1] = ctr(l.a), [a2, b2] = ctr(l.b);
+    // Stop short of each digit so it stays readable.
+    const len = Math.hypot(a2 - a1, b2 - b1), k = 0.3 / len;
+    const [x1, y1, x2, y2] = [a1 + (a2 - a1) * k, b1 + (b2 - b1) * k, a2 - (a2 - a1) * k, b2 - (b2 - b1) * k];
+    const at = `x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"`;
+    return `<line ${at} class="halo"/><line ${at} class="${l.strong ? 'strong' : 'weak'}"/>`;
+  }).join('');
+  return `<div class="boardwrap">${h}<svg class="chain mini-chain" viewBox="0 0 9 9" preserveAspectRatio="none">${lines}</svg></div>`;
 }

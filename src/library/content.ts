@@ -122,6 +122,30 @@ export const ENTRIES: Entry[] = [
     ],
     why: 'If the pivot is X, the {X,Z} pincer becomes Z. If the pivot is Y, the {Y,Z} pincer becomes Z. Either way one pincer is Z, so a cell that sees both can\'t be Z.',
   },
+  {
+    id: 'simple-coloring', level: 'Expert',
+    summary: 'For one digit, join every pair of cells that are the only two spots for it in a row, column or box. Color the chain in two alternating groups, A and B. One whole group holds the digit. A cell that sees both groups can\'t hold it, and a group that sees itself is false.',
+    spot: [
+      'Pick a digit. Find every row, column and box where it has exactly two spots. Each of those pairs is a strong link.',
+      'Start at one strong link. Mark one cell A and the other B.',
+      'Follow strong links out from each cell, swapping A and B at every step, until the chain runs out.',
+      'Trap: find a cell outside the chain that sees an A cell and a B cell. Remove the digit from it.',
+      'Wrap: if two A cells (or two B cells) share a row, column or box, that group is false. Remove the digit from every cell in it.',
+    ],
+    why: 'In a strong link, exactly one of the two cells holds the digit. Moving along the chain, true and false alternate, so either every A cell holds it or every B cell does. A cell that sees both groups sees the true one either way. Two cells of one group in the same unit can\'t both hold the digit, so that group can\'t be the true one.',
+  },
+  {
+    id: 'x-chain', level: 'Expert',
+    summary: 'For one digit, build a chain that alternates strong and weak links and starts and ends on a strong link. One of the two ends must hold the digit, so any cell that sees both ends can\'t.',
+    spot: [
+      'Pick a digit. A strong link (=) is a pair of cells that are the only two spots for it in a row, column or box. A weak link (-) is any two cells with it that share a unit.',
+      'Start on a strong link. From its far cell, jump along a weak link to a new cell, then take a strong link from there.',
+      'Keep alternating: strong, weak, strong. Stop on a strong link.',
+      'Find cells that see both ends of the chain. Remove the digit from them.',
+      'A Skyscraper is the shortest X-chain: strong, weak, strong.',
+    ],
+    why: 'Suppose the first end is not the digit. Its strong link forces the next cell to hold it. A weak link then rules the digit out of the cell after that, and the next strong link forces it into the one after that. The flip continues to the far end. So if the first end is empty, the last end holds the digit. At least one end holds it, so a cell that sees both ends can\'t.',
+  },
 ];
 
 export const entryFor = (id: TechniqueId) => ENTRIES.find((e) => e.id === id)!;

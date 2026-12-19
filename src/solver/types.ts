@@ -1,6 +1,6 @@
 export type TechniqueId =
   | 'naked-single' | 'hidden-single' | 'naked-pair' | 'naked-triple' | 'hidden-pair' | 'hidden-triple'
-  | 'pointing' | 'box-line' | 'x-wing' | 'skyscraper' | 'xy-wing';
+  | 'pointing' | 'box-line' | 'x-wing' | 'skyscraper' | 'xy-wing' | 'simple-coloring' | 'x-chain';
 
 /** values: 81 digits (0 = empty). cands: 81 bitmasks (bit d-1 = candidate d); 0 for filled cells. */
 export interface Board { values: number[]; cands: number[] }
@@ -15,7 +15,12 @@ export interface Instance {
   elims: CellDigit[];     // candidates it removes
   places: CellDigit[];    // digits it places (singles)
   explanation: string;    // plain English, real cell names
+  links?: Link[];         // chain techniques: lines to draw between cells
+  groups?: number[];      // simple coloring: color group (0 = A, 1 = B) for each of `cells`, same order
 }
+
+/** strong: the digit has only these two spots in a row, column or box. weak: they share a unit, so not both. */
+export interface Link { a: number; b: number; strong: boolean }
 
 export interface CheckResult {
   ok: boolean;

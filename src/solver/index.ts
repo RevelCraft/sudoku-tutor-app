@@ -6,6 +6,7 @@ import { nakedPair, nakedTriple, hiddenPair, hiddenTriple } from './techniques/s
 import { pointing, boxLine } from './techniques/locked';
 import { xWing, skyscraper } from './techniques/fish';
 import { xyWing } from './techniques/wings';
+import { simpleColoring, xChain } from './techniques/chains';
 import { cloneBoard, place } from './candidates';
 import { bit } from './util';
 
@@ -13,7 +14,7 @@ export const TECHNIQUES: Technique[] = [
   nakedSingle, hiddenSingle,
   pointing, boxLine,
   nakedPair, hiddenPair, nakedTriple, hiddenTriple,
-  xWing, skyscraper, xyWing,
+  xWing, skyscraper, xyWing, simpleColoring, xChain,
 ];
 
 export const techniqueById = (id: TechniqueId) => TECHNIQUES.find((t) => t.id === id)!;

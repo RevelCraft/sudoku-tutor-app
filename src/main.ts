@@ -55,7 +55,7 @@ app.innerHTML = `
     <div class="title">Sudoku · <b id="pname"></b></div>
     <div class="right"><span class="timer" id="timer">0:00</span><button class="newbtn" id="tutor">Tutor</button><button class="newbtn" id="new">New</button><button class="gear" id="settings" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg></button></div>
   </header>
-  <div class="grid" id="grid"></div>
+  <div class="boardwrap"><div class="grid" id="grid"></div><svg class="chain" id="chain"></svg></div>
   <div class="controls">
     <button class="ctl" id="undo">${ICON.undo}<span class="lbl">Undo</span></button>
     <button class="ctl" id="erase">${ICON.erase}<span class="lbl">Erase</span></button>
@@ -86,6 +86,32 @@ for (let d = 1; d <= 9; d++) {
 }
 for (let c = 1; c <= COLORS; c++) trayEl.insertAdjacentHTML('beforeend', `<button class="sw" data-c="${c}" style="background:var(--c${c})"></button>`);
 trayEl.insertAdjacentHTML('beforeend', `<button class="sw clear" data-c="0" aria-label="Clear color"></button>`);
+
+// ---------- chain lines (tutor) ----------
+/** Pull both ends of a line in by r, so the line stops at the digit instead of covering it. */
+function trim([x1, y1]: number[], [x2, y2]: number[], r: number) {
+  const len = Math.hypot(x2 - x1, y2 - y1) || 1, dx = (x2 - x1) / len * r, dy = (y2 - y1) / len * r;
+  return [x1 + dx, y1 + dy, x2 - dx, y2 - dy];
+}
+const chainEl = document.getElementById('chain') as unknown as SVGSVGElement;
+function drawChain() {
+  const ch = tutorView.open ? tutorView.chain : null;
+  if (!ch) { chainEl.innerHTML = ''; return; }
+  const box0 = chainEl.getBoundingClientRect();
+  chainEl.setAttribute('viewBox', `0 0 ${box0.width} ${box0.height}`);
+  const cells = gridEl.querySelectorAll<HTMLElement>('.cell');
+  // Point at the digit's note slot inside the cell, so lines join the notes themselves.
+  const pt = (i: number) => {
+    const r = cells[i].getBoundingClientRect(), k = ch.digit - 1;
+    return [r.left - box0.left + r.width * ((k % 3) + 0.5) / 3, r.top - box0.top + r.height * (Math.floor(k / 3) + 0.5) / 3];
+  };
+  chainEl.innerHTML = ch.links.map((l) => {
+    const [x1, y1, x2, y2] = trim(pt(l.a), pt(l.b), cells[0].getBoundingClientRect().width * 0.2);
+    const at = `x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"`;
+    // White halo underneath keeps digits readable where a line crosses them.
+    return `<line ${at} class="halo"/><line ${at} class="${l.strong ? 'strong' : 'weak'}"/>`;
+  }).join('');
+}
 
 // ---------- render ----------
 function render() {
@@ -123,6 +149,8 @@ function render() {
       if (tutorView.selection.includes(i)) cls.push('tsel');
       if (tutorView.flagged.includes(i)) cls.push('tflag');
       if (tutorView.focus === i) cls.push('tfocus');
+      if (tutorView.chain?.a.includes(i)) cls.push('ca');
+      if (tutorView.chain?.b.includes(i)) cls.push('cb');
     }
     el.className = cls.join(' ');
 
@@ -163,6 +191,7 @@ function render() {
   $('pname').textContent = game.name;
   document.querySelector('.app')!.classList.toggle('tutoring', tutorView.open);
   renderTimer();
+  drawChain();
 }
 
 function renderTimer() {
@@ -434,3 +463,4 @@ if ('serviceWorker' in navigator && import.meta.env.PROD) navigator.serviceWorke
 
 render();
 if (game.solved) showSolved();
+window.addEventListener('resize', drawChain);

@@ -128,3 +128,11 @@ export function isSolved(g: Game): boolean {
 }
 
 export const cellName = (i: number) => `r${row(i) + 1}c${col(i) + 1}`;
+
+/** Remove every cell color and note color in one step (one Undo brings them all back). */
+export function clearAllColors(g: Game): boolean {
+  const ch: Action = [];
+  g.cellColor.forEach((c, i) => { if (c) ch.push({ f: 'cellColor', i, p: c, n: 0 }); });
+  g.noteColor.forEach((c, i) => { if (c) ch.push({ f: 'noteColor', i, p: c, n: 0 }); });
+  return commit(g, ch);
+}

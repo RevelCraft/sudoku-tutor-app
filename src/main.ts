@@ -5,7 +5,7 @@ import '@fontsource/inter/700.css';
 import './style.css';
 import {
   type Game, PEERS, newGame, placeDigit, toggleNote, erase, undo, setCellColor, setNoteColor,
-  noteColorOf, hasNote, conflicts, row, col, box,
+  noteColorOf, hasNote, conflicts, clearAllColors, row, col, box,
 } from './core/board';
 import { PUZZLES } from './core/puzzles';
 import { save, load } from './storage';
@@ -63,7 +63,7 @@ app.innerHTML = `
     <button class="ctl" id="color">${ICON.color}<span class="lbl">Color</span></button>
   </div>
   <div class="tray hidden" id="tray"></div>
-  <div class="trayhint hidden" id="trayhint">Tap a pencil mark to color it. Tap a selected cell again to color the whole cell.</div>
+  <div class="trayhint hidden" id="trayhint">Tap a pencil mark to color it. Tap a selected cell again to color the whole cell. Double tap the empty circle to clear all colors.</div>
   <div class="pad" id="pad"></div>
   <section class="tutor" id="tpanel"></section>
 </div>`;
@@ -258,8 +258,20 @@ padEl.addEventListener('click', (e) => {
 });
 trayEl.addEventListener('click', (e) => {
   const s = (e.target as HTMLElement).closest<HTMLButtonElement>('.sw');
-  if (s) { activeColor = +s.dataset.c!; render(); }
+  if (!s) return;
+  const c = +s.dataset.c!;
+  // Double tap the no-color button: clear every color on the board.
+  const now = Date.now();
+  if (c === 0 && now - lastClearTap < 400) {
+    lastClearTap = 0;
+    if (clearAllColors(game)) navigator.vibrate?.(20);
+    changed(true);
+    return;
+  }
+  lastClearTap = c === 0 ? now : 0;
+  activeColor = c; render();
 });
+let lastClearTap = 0;
 $('undo').onclick = () => changed(undo(game));
 $('erase').onclick = () => {
   if (selected >= 0) changed(erase(game, selected));

@@ -125,7 +125,11 @@ function render() {
   gridEl.classList.toggle('won', game.solved);
   const counts = Array(10).fill(0);
   game.values.forEach((v) => counts[v]++);
-  if (locked && counts[locked] >= 9) locked = 0; // digit finished: drop the digit, keep the mode
+  if (locked && counts[locked] >= 9) {
+    // Digit finished: lock the next higher unfinished digit (wrapping to 1), keep the mode and notes setting.
+    const next = [1, 2, 3, 4, 5, 6, 7, 8].map((k) => ((locked - 1 + k) % 9) + 1).find((d) => counts[d] < 9);
+    locked = next ?? 0;
+  }
   const sv = locked && !colorMode ? locked : selected >= 0 ? game.values[selected] : 0;
 
   for (let i = 0; i < 81; i++) {

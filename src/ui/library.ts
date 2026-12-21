@@ -38,7 +38,7 @@ function shell(title: string, body: string, back: boolean) {
 }
 
 function showIndex() {
-  const levels = ['Easy', 'Medium', 'Hard', 'Expert'] as const;
+  const levels = ['Easy', 'Medium', 'Hard', 'Expert', 'Extreme'] as const;
   const body = levels.map((lv) => `<div class="lib-sect">${lv}</div>` +
     ENTRIES.filter((e) => e.level === lv).map((e) =>
       `<button class="lib-row" data-id="${e.id}"><b>${techniqueById(e.id).name}</b><span>${esc(e.summary)}</span></button>`).join('')).join('');

@@ -3,7 +3,7 @@ import type { TechniqueId } from '../solver/types';
 
 export interface Entry {
   id: TechniqueId;
-  level: 'Easy' | 'Medium' | 'Hard' | 'Expert';
+  level: 'Easy' | 'Medium' | 'Hard' | 'Expert' | 'Extreme';
   summary: string;
   spot: string[];   // how to spot it, step by step
   why: string;      // why the elimination is safe
@@ -123,7 +123,7 @@ export const ENTRIES: Entry[] = [
     why: 'If the pivot is X, the {X,Z} pincer becomes Z. If the pivot is Y, the {Y,Z} pincer becomes Z. Either way one pincer is Z, so a cell that sees both can\'t be Z.',
   },
   {
-    id: 'simple-coloring', level: 'Expert',
+    id: 'simple-coloring', level: 'Extreme',
     summary: 'For one digit, join every pair of cells that are the only two spots for it in a row, column or box. Color the chain in two alternating groups, A and B. One whole group holds the digit. A cell that sees both groups can\'t hold it, and a group that sees itself is false.',
     spot: [
       'Pick a digit. Find every row, column and box where it has exactly two spots. Each of those pairs is a strong link.',
@@ -135,7 +135,7 @@ export const ENTRIES: Entry[] = [
     why: 'In a strong link, exactly one of the two cells holds the digit. Moving along the chain, true and false alternate, so either every A cell holds it or every B cell does. A cell that sees both groups sees the true one either way. Two cells of one group in the same unit can\'t both hold the digit, so that group can\'t be the true one.',
   },
   {
-    id: 'x-chain', level: 'Expert',
+    id: 'x-chain', level: 'Extreme',
     summary: 'For one digit, build a chain that alternates strong and weak links and starts and ends on a strong link. One of the two ends must hold the digit, so any cell that sees both ends can\'t.',
     spot: [
       'Pick a digit. A strong link (=) is a pair of cells that are the only two spots for it in a row, column or box. A weak link (-) is any two cells with it that share a unit.',

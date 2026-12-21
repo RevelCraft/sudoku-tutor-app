@@ -3,19 +3,20 @@ import { fullBoard } from '../solver/candidates';
 import { solveLogically, TECHNIQUES } from '../solver';
 import type { TechniqueId } from '../solver/types';
 
-export type Level = 'easy' | 'medium' | 'hard' | 'expert';
+export type Level = 'easy' | 'medium' | 'hard' | 'expert' | 'extreme';
 export const LEVELS: { id: Level; name: string; detail: string }[] = [
   { id: 'easy', name: 'Easy', detail: 'Singles only' },
   { id: 'medium', name: 'Medium', detail: 'Pointing, box/line' },
   { id: 'hard', name: 'Hard', detail: 'Pairs and triples' },
-  { id: 'expert', name: 'Expert', detail: 'X-wing, XY-wing, coloring, X-chain' },
+  { id: 'expert', name: 'Expert', detail: 'X-wing, skyscraper, XY-wing' },
+  { id: 'extreme', name: 'Extreme', detail: 'Simple coloring, X-chain' },
 ];
 
 const LEVEL_OF: Record<TechniqueId, Level> = {
   'naked-single': 'easy', 'hidden-single': 'easy',
   pointing: 'medium', 'box-line': 'medium',
   'naked-pair': 'hard', 'hidden-pair': 'hard', 'naked-triple': 'hard', 'hidden-triple': 'hard',
-  'x-wing': 'expert', skyscraper: 'expert', 'xy-wing': 'expert', 'simple-coloring': 'expert', 'x-chain': 'expert',
+  'x-wing': 'expert', skyscraper: 'expert', 'xy-wing': 'expert', 'simple-coloring': 'extreme', 'x-chain': 'extreme',
 };
 
 export interface Rating { solvable: boolean; used: TechniqueId[]; level: Level | null }
@@ -45,7 +46,7 @@ export function generate(rand: () => number, minClues = 17): number[] {
 }
 
 // Easy keeps more clues so it plays like an easy puzzle, not a sparse one solved by singles.
-const MIN_CLUES: Record<Level, number> = { easy: 36, medium: 28, hard: 17, expert: 17 };
+const MIN_CLUES: Record<Level, number> = { easy: 36, medium: 28, hard: 17, expert: 17, extreme: 17 };
 
 export type Target = { kind: 'level'; level: Level } | { kind: 'technique'; technique: TechniqueId };
 

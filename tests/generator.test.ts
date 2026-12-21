@@ -21,7 +21,8 @@ describe('generator', () => {
     expect(rating.level).toBe(l.id);
     expect(rating.solvable).toBe(true);
     expect(countSolutions(givens)).toBe(1);
-    if (l.id === 'expert') expect(rating.used.some((t) => ['x-wing', 'skyscraper', 'xy-wing', 'simple-coloring', 'x-chain'].includes(t))).toBe(true);
+    if (l.id === 'expert') expect(rating.used.some((t) => ['x-wing', 'skyscraper', 'xy-wing'].includes(t))).toBe(true);
+    if (l.id === 'extreme') expect(rating.used.some((t) => ['simple-coloring', 'x-chain'].includes(t))).toBe(true);
     if (l.id === 'easy') expect(givens.filter(Boolean).length).toBeGreaterThanOrEqual(36);
   }, 30000);
 

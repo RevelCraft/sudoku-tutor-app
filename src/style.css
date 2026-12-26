@@ -209,3 +209,7 @@ svg.mini-chain { top: 6px; bottom: 10px; height: auto; }
 svg.mini-chain line { stroke-width: .07; vector-effect: none; }
 svg.mini-chain line.halo { stroke-width: .17; }
 svg.mini-chain line.weak { stroke-dasharray: .18 .14; stroke-width: .06; }
+/* Autocomplete offer: shows when 9 or fewer cells are left and all digits are right */
+.autofill { align-self: center; padding: 10px 18px; border-radius: 22px; background: #2E8B57; color: #fff; font-size: 14px; font-weight: 600;
+  box-shadow: 0 2px 8px rgba(46,139,87,.3); animation: pop .3s ease-out; }
+.autofill.hidden { display: none; }

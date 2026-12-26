@@ -136,3 +136,10 @@ export function clearAllColors(g: Game): boolean {
   g.noteColor.forEach((c, i) => { if (c) ch.push({ f: 'noteColor', i, p: c, n: 0 }); });
   return commit(g, ch);
 }
+
+/** Fill every empty cell from the solution in one step (one Undo takes it back). */
+export function fillFrom(g: Game, solution: number[]): boolean {
+  const ch: Action = [];
+  g.values.forEach((v, i) => { if (!v && editable(g, i)) ch.push({ f: 'values', i, p: 0, n: solution[i] }); });
+  return commit(g, ch);
+}

@@ -5,7 +5,7 @@ import '@fontsource/inter/700.css';
 import './style.css';
 import {
   type Game, PEERS, newGame, placeDigit, toggleNote, erase, undo, setCellColor, setNoteColor,
-  noteColorOf, hasNote, conflicts, clearAllColors, row, col, box,
+  noteColorOf, hasNote, conflicts, clearAllColors, fillFrom, row, col, box,
 } from './core/board';
 import { PUZZLES } from './core/puzzles';
 import { save, load } from './storage';
@@ -64,6 +64,7 @@ app.innerHTML = `
   </div>
   <div class="tray hidden" id="tray"></div>
   <div class="trayhint hidden" id="trayhint">Tap a pencil mark to color it. Tap a selected cell again to color the whole cell. Double tap the empty circle to clear all colors.</div>
+  <button class="autofill hidden" id="autofill">Autocomplete the last cells</button>
   <div class="pad" id="pad"></div>
   <section class="tutor" id="tpanel"></section>
 </div>`;
@@ -196,6 +197,12 @@ function render() {
   document.querySelector('.app')!.classList.toggle('tutoring', tutorView.open);
   renderTimer();
   drawChain();
+  // Offer autocomplete once 9 or fewer cells are empty and every placed digit is right.
+  const empty = game.values.filter((v) => !v).length;
+  const sol = empty && empty <= 9 && !game.solved ? solutionFor(game.givens) : null;
+  const allRight = !!sol && game.values.every((v, i) => !v || v === sol[i]);
+  $('autofill').classList.toggle('hidden', !allRight || tutorView.open);
+  if (allRight) $('autofill').textContent = `Autocomplete the last ${empty === 1 ? 'cell' : `${empty} cells`}`;
 }
 
 function renderTimer() {
@@ -326,6 +333,7 @@ trayEl.addEventListener('click', (e) => {
 });
 let lastClearTap = 0;
 $('undo').onclick = () => changed(undo(game));
+$('autofill').onclick = () => changed(fillFrom(game, solutionFor(game.givens)));
 $('erase').onclick = () => {
   if (selected >= 0) changed(erase(game, selected));
 };

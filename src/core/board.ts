@@ -17,6 +17,8 @@ export interface Game {
   elapsed: number;      // seconds
   solved: boolean;
   used?: string[];      // techniques the solver needed (generated puzzles)
+  level?: string;       // difficulty level id (generated puzzles), for personal bests
+  recorded?: boolean;   // this solve is already counted in personal bests
   mistakes?: number;    // wrong digits entered (notes don't count); undo doesn't lower it
 }
 

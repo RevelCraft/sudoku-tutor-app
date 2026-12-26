@@ -9,6 +9,7 @@ import {
 } from './core/board';
 import { PUZZLES } from './core/puzzles';
 import { save, load } from './storage';
+import { loadStats, recordSolve } from './stats';
 import { loadSettings, saveSettings } from './settings';
 import { solveBacktrack } from './solver/backtrack';
 import { LEVELS, techniqueName, type Target } from './generator/generate';
@@ -231,6 +232,11 @@ function changed(did: boolean) {
   doneBefore = now;
   save(game);
   render();
+  if (game.solved && !game.recorded && game.level) {
+    game.recorded = true;
+    lastBest = recordSolve(game.level, game.elapsed, game.mistakes ?? 0);
+    save(game);
+  }
   if (game.solved) { navigator.vibrate?.([40, 60, 40, 60, 120]); celebrate(); }
   else if (newlyDone) { navigator.vibrate?.([35, 50, 35]); flashDigit(newlyDone); }
 }
@@ -390,7 +396,11 @@ function showNew() {
   const o = overlay(`<h2>New game</h2><p>${inProgress ? 'This replaces your current game.' : 'Choose a level or a technique to practice.'}</p>
     ${game.history.length ? `<button class="opt" data-restart>Restart this puzzle<span>Clear your digits, notes and colors. Keeps the same puzzle.</span></button>` : ''}
     <div class="sect">Difficulty</div>
-    ${LEVELS.map((l) => `<button class="opt" data-level="${l.id}">${l.name}<span>${l.detail}</span></button>`).join('')}
+    ${LEVELS.map((l) => {
+      const st = loadStats()[l.id];
+      const best = st?.bestTime != null ? `<em>Best ${clock(st.bestTime)} · fewest mistakes ${st.fewestMistakes}</em>` : '';
+      return `<button class="opt" data-level="${l.id}"><span class="opt-l">${l.name}${best}</span><span>${l.detail}</span></button>`;
+    }).join('')}
     <div class="sect">Needs technique</div>
     <div class="chips">${TECH_OPTIONS.map((t) => `<button class="chip" data-tech="${t.id}">${t.name}</button>`).join('')}</div>
     <div class="sect">Test puzzles</div>
@@ -401,7 +411,7 @@ function showNew() {
     game = start(b.dataset.id!); selected = -1; save(game); o.remove(); render();
   });
   o.querySelectorAll<HTMLButtonElement>('[data-level]').forEach((b) => b.onclick = () => {
-    o.remove(); generateGame({ kind: 'level', level: b.dataset.level as never }, b.firstChild!.textContent!);
+    o.remove(); generateGame({ kind: 'level', level: b.dataset.level as never }, LEVELS.find((l) => l.id === b.dataset.level)!.name);
   });
   o.querySelectorAll<HTMLButtonElement>('[data-tech]').forEach((b) => b.onclick = () => {
     o.remove(); generateGame({ kind: 'technique', technique: b.dataset.tech as never }, techniqueName(b.dataset.tech as never));
@@ -418,6 +428,7 @@ function confirmRestart() {
   o.querySelector<HTMLButtonElement>('[data-yes]')!.onclick = () => {
     const fresh = newGame(game.id, game.name, game.givens.join(''));
     if (game.used) fresh.used = game.used;
+    if (game.level) fresh.level = game.level;
     game = fresh; selected = -1; locked = 0;
     if (tutorView.open) closeTutor();
     save(game); o.remove(); render();
@@ -442,6 +453,7 @@ function generateGame(target: Target, label: string) {
       stop();
       game = newGame(m.givens.join(''), label, m.givens.join(''));
       game.used = m.used;
+      if (m.level) game.level = m.level;
       selected = -1; save(game); render();
     } else {
       stop();
@@ -464,8 +476,27 @@ function showSettings() {
   o.querySelector<HTMLButtonElement>('[data-x]')!.onclick = () => o.remove();
 }
 
+let lastBest: ReturnType<typeof recordSolve> | null = null;
+const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+const nMistakes = (n: number) => `${n} ${n === 1 ? 'mistake' : 'mistakes'}`;
+
+/** Personal bests for this game's level, with what this solve improved. */
+function bestsHtml(): string {
+  if (!game.level) return '';
+  const st = loadStats()[game.level];
+  if (!st || st.bestTime === null) return '';
+  const name = LEVELS.find((l) => l.id === game.level)?.name ?? game.level;
+  const b = lastBest && lastBest.after.solved === st.solved ? lastBest.before : null; // this solve just counted
+  const newTime = !!b && (b.bestTime === null || game.elapsed < b.bestTime) && st.solved > 1;
+  const newMist = !!b && (b.fewestMistakes === null || (game.mistakes ?? 0) < b.fewestMistakes) && st.solved > 1;
+  return `<div class="bests"><div class="bests-h">${name} personal bests · ${st.solved} solved</div>
+    <div class="best-row"><span>Fastest</span><b>${clock(st.bestTime)}</b>${newTime ? '<i>New best</i>' : ''}</div>
+    <div class="best-row"><span>Fewest mistakes</span><b>${st.fewestMistakes}</b>${newMist ? '<i>New best</i>' : ''}</div></div>`;
+}
+
 function showSolved() {
-  const o = overlay(`<div class="check">✓</div><h2>Solved</h2><div class="big">${$('timer').textContent}</div><p>${game.name} · ${game.mistakes ?? 0} ${(game.mistakes ?? 0) === 1 ? 'mistake' : 'mistakes'}</p>
+  const o = overlay(`<div class="check">✓</div><h2>Solved</h2><div class="big">${$('timer').textContent}</div><p>${game.name} · ${nMistakes(game.mistakes ?? 0)}</p>
+    ${bestsHtml()}
     <button class="primary" data-n>New game</button><button class="ghost" data-x>View board</button>`, true);
   o.querySelector<HTMLButtonElement>('[data-n]')!.onclick = () => { o.remove(); showNew(); };
   o.querySelector<HTMLButtonElement>('[data-x]')!.onclick = () => o.remove();

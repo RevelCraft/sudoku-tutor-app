@@ -218,3 +218,12 @@ svg.mini-chain line.weak { stroke-dasharray: .18 .14; stroke-width: .06; }
 .mcount.some { color: var(--bad); }
 .top .title { white-space: nowrap; letter-spacing: .1em; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 380px) { .top .right { gap: 10px; } .top .title { letter-spacing: .06em; font-size: 12px; } }
+/* Personal bests */
+.bests { margin: 4px 0 6px; padding: 12px 14px; border-radius: 12px; background: var(--peer); text-align: left; }
+.bests-h { font-size: 11.5px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); margin-bottom: 6px; }
+.best-row { display: flex; align-items: center; gap: 8px; font-size: 14px; padding: 3px 0; }
+.best-row span { flex: 1; color: var(--ink-2); }
+.best-row b { font-variant-numeric: tabular-nums; }
+.best-row i { font-style: normal; font-size: 11px; font-weight: 700; color: #fff; background: #2E8B57; padding: 2px 7px; border-radius: 8px; }
+.opt .opt-l { display: flex; flex-direction: column; align-items: flex-start; color: var(--ink); font-size: 16px; text-align: left; }
+.opt .opt-l em { font-style: normal; font-size: 12px; color: #2E8B57; margin-top: 2px; }

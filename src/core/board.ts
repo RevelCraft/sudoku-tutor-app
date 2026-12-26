@@ -17,6 +17,7 @@ export interface Game {
   elapsed: number;      // seconds
   solved: boolean;
   used?: string[];      // techniques the solver needed (generated puzzles)
+  mistakes?: number;    // wrong digits entered (notes don't count); undo doesn't lower it
 }
 
 export const row = (i: number) => Math.floor(i / 9);

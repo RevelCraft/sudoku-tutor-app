@@ -213,3 +213,8 @@ svg.mini-chain line.weak { stroke-dasharray: .18 .14; stroke-width: .06; }
 .autofill { align-self: center; padding: 10px 18px; border-radius: 22px; background: #2E8B57; color: #fff; font-size: 14px; font-weight: 600;
   box-shadow: 0 2px 8px rgba(46,139,87,.3); animation: pop .3s ease-out; }
 .autofill.hidden { display: none; }
+/* Mistake counter in the top bar */
+.mcount { font-size: 12px; font-weight: 500; color: var(--ink-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.mcount.some { color: var(--bad); }
+.top .title { white-space: nowrap; letter-spacing: .1em; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 380px) { .top .right { gap: 10px; } .top .title { letter-spacing: .06em; font-size: 12px; } }

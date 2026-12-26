@@ -53,7 +53,7 @@ app.innerHTML = `
 <div class="app">
   <header class="top">
     <div class="title">Sudoku · <b id="pname"></b></div>
-    <div class="right"><span class="timer" id="timer">0:00</span><button class="newbtn" id="tutor">Tutor</button><button class="newbtn" id="new">New</button><button class="gear" id="settings" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg></button></div>
+    <div class="right"><span class="mcount" id="mcount" title="Mistakes">0</span><span class="timer" id="timer">0:00</span><button class="newbtn" id="tutor">Tutor</button><button class="newbtn" id="new">New</button><button class="gear" id="settings" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg></button></div>
   </header>
   <div class="boardwrap"><div class="grid" id="grid"></div><svg class="chain" id="chain"></svg></div>
   <div class="controls">
@@ -196,6 +196,10 @@ function render() {
   $('pname').textContent = game.name;
   document.querySelector('.app')!.classList.toggle('tutoring', tutorView.open);
   renderTimer();
+  const m = game.mistakes ?? 0;
+  $('mcount').textContent = `✕ ${m}`;
+  $('mcount').setAttribute('aria-label', `${m} ${m === 1 ? 'mistake' : 'mistakes'}`);
+  $('mcount').classList.toggle('some', m > 0);
   drawChain();
   // Offer autocomplete once 9 or fewer cells are empty and every placed digit is right.
   const empty = game.values.filter((v) => !v).length;
@@ -270,16 +274,23 @@ gridEl.addEventListener('click', (e) => {
     // Digit-first: tap a cell to enter the locked digit (or note). Same digit again removes it.
     if (notesMode) changed(toggleNote(game, i, locked));
     else if (game.values[i] === locked) changed(erase(game, i));
-    else changed(placeDigit(game, i, locked));
+    else changed(place(i, locked));
   }
   render();
 });
+
+/** Place a digit and count it as a mistake if it isn't the answer. */
+function place(i: number, d: number): boolean {
+  const did = placeDigit(game, i, d);
+  if (did && d !== solutionFor(game.givens)[i]) game.mistakes = (game.mistakes ?? 0) + 1;
+  return did;
+}
 
 function digit(d: number) {
   if (selected < 0) return;
   if (colorMode) changed(setNoteColor(game, selected, d, activeColor));
   else if (notesMode) changed(toggleNote(game, selected, d));
-  else changed(placeDigit(game, selected, d));
+  else changed(place(selected, d));
 }
 
 // Same digit again leaves digit-first mode; any other digit switches to it.
@@ -454,7 +465,7 @@ function showSettings() {
 }
 
 function showSolved() {
-  const o = overlay(`<div class="check">✓</div><h2>Solved</h2><div class="big">${$('timer').textContent}</div><p>${game.name}</p>
+  const o = overlay(`<div class="check">✓</div><h2>Solved</h2><div class="big">${$('timer').textContent}</div><p>${game.name} · ${game.mistakes ?? 0} ${(game.mistakes ?? 0) === 1 ? 'mistake' : 'mistakes'}</p>
     <button class="primary" data-n>New game</button><button class="ghost" data-x>View board</button>`, true);
   o.querySelector<HTMLButtonElement>('[data-n]')!.onclick = () => { o.remove(); showNew(); };
   o.querySelector<HTMLButtonElement>('[data-x]')!.onclick = () => o.remove();

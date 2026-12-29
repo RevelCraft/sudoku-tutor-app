@@ -55,3 +55,51 @@ export const xyWing: Technique = {
     return best(cells.map((p) => xyAttempt(b, p, ...(cells.filter((c) => c !== p) as [number, number]))), 'xy-wing', '');
   },
 };
+
+// ---------- XYZ-Wing ----------
+function xyzAttempt(b: Board, pivot: number, a: number, c: number): CheckResult {
+  const [P, A, C] = [pivot, a, c].map((x) => b.cands[x]);
+  const failures: string[] = [];
+  let score = 0.2;
+  if (count(P) !== 3) failures.push(`The pivot ${cellName(pivot)} needs exactly 3 candidates {xyz}. It has {${digitsOf(P).join('')}}.`); else score += 0.2;
+  const notSeen = [a, c].filter((p) => !sees(pivot, p));
+  if (notSeen.length) failures.push(`${cellName(pivot)} doesn't see ${list(notSeen)}. The pivot must share a row, column, or box with both pincers.`); else score += 0.2;
+  const z = digitsOf(A & C);
+  const shape = count(A) === 2 && count(C) === 2 && A !== C && (A & ~P) === 0 && (C & ~P) === 0 && z.length === 1;
+  if (!shape) failures.push(`The pincers need 2 candidates each, both taken from the pivot's 3, sharing exactly one digit z. ${cellName(a)} has {${digitsOf(A).join('')}} and ${cellName(c)} has {${digitsOf(C).join('')}}.`);
+  else score += 0.3;
+  if (failures.length) return fail('xyz-wing', failures, score);
+  const d = z[0];
+  const elims = seenByAll(b, [pivot, a, c], d).map((cell) => ({ cell, digit: d }));
+  return pass('xyz-wing', {
+    technique: 'xyz-wing', name: 'XYZ-Wing', digits: digitsOf(P), cells: [pivot, a, c], elims, places: [],
+    explanation: `Pivot ${cellName(pivot)} is {${digitsOf(P).join('')}}, and the pincers ${cellName(a)} {${digitsOf(A).join('')}} and ${cellName(c)} {${digitsOf(C).join('')}} share ${d}. ` +
+      `If the pivot is ${d}, it's ${d}. If not, it's one of the other two, which forces one pincer to ${d}. So one of the three cells is always ${d}. ` +
+      `Only a cell that sees all three, pivot included, loses ${d}` + (elims.length ? `: remove ${d} from ${list(elims.map((e) => e.cell))}.` : '.'),
+  });
+}
+
+export const xyzWing: Technique = {
+  id: 'xyz-wing', name: 'XYZ-Wing',
+  find(b) {
+    const out: Instance[] = [];
+    for (let p = 0; p < 81; p++) {
+      if (count(b.cands[p]) !== 3) continue;
+      const wings = PEERS[p].filter((q) => count(b.cands[q]) === 2 && (b.cands[q] & ~b.cands[p]) === 0);
+      for (let i = 0; i < wings.length; i++) for (let j = i + 1; j < wings.length; j++) {
+        if (sees(wings[i], wings[j]) || b.cands[wings[i]] === b.cands[wings[j]]) continue;
+        const r = xyzAttempt(b, p, wings[i], wings[j]);
+        if (r.ok && r.instance!.elims.length) out.push(r.instance!);
+      }
+    }
+    return out;
+  },
+  check(b, cells) {
+    const bad = selectCount('xyz-wing', 'XYZ-wing', cells, 3);
+    if (bad) return bad;
+    const filled = cells.filter((c) => b.values[c]);
+    if (filled.length) return fail('xyz-wing', [`${list(filled)} already ${filled.length === 1 ? 'holds a digit' : 'hold digits'}. An XYZ-wing uses empty cells.`], 0);
+    const pivot = cells.find((c) => count(b.cands[c]) === 3) ?? cells[0];
+    return xyzAttempt(b, pivot, ...(cells.filter((c) => c !== pivot) as [number, number]));
+  },
+};

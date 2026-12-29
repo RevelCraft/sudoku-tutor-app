@@ -4,8 +4,8 @@ import type { Board, Instance, Technique, TechniqueId } from './types';
 import { nakedSingle, hiddenSingle } from './techniques/singles';
 import { nakedPair, nakedTriple, hiddenPair, hiddenTriple } from './techniques/subsets';
 import { pointing, boxLine } from './techniques/locked';
-import { xWing, skyscraper } from './techniques/fish';
-import { xyWing } from './techniques/wings';
+import { xWing, swordfish, jellyfish, skyscraper } from './techniques/fish';
+import { xyWing, xyzWing } from './techniques/wings';
 import { simpleColoring, xChain } from './techniques/chains';
 import { cloneBoard, place } from './candidates';
 import { bit } from './util';
@@ -14,7 +14,7 @@ export const TECHNIQUES: Technique[] = [
   nakedSingle, hiddenSingle,
   pointing, boxLine,
   nakedPair, hiddenPair, nakedTriple, hiddenTriple,
-  xWing, skyscraper, xyWing, simpleColoring, xChain,
+  xWing, skyscraper, xyWing, swordfish, xyzWing, simpleColoring, xChain, jellyfish,
 ];
 
 export const techniqueById = (id: TechniqueId) => TECHNIQUES.find((t) => t.id === id)!;

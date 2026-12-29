@@ -8,7 +8,7 @@ export const LEVELS: { id: Level; name: string; detail: string }[] = [
   { id: 'easy', name: 'Easy', detail: 'Singles only' },
   { id: 'medium', name: 'Medium', detail: 'Pointing, box/line' },
   { id: 'hard', name: 'Hard', detail: 'Pairs and triples' },
-  { id: 'expert', name: 'Expert', detail: 'X-wing, skyscraper, XY-wing' },
+  { id: 'expert', name: 'Expert', detail: 'X-wing, swordfish, XY- and XYZ-wing' },
   { id: 'extreme', name: 'Extreme', detail: 'Simple coloring, X-chain' },
 ];
 
@@ -16,7 +16,8 @@ const LEVEL_OF: Record<TechniqueId, Level> = {
   'naked-single': 'easy', 'hidden-single': 'easy',
   pointing: 'medium', 'box-line': 'medium',
   'naked-pair': 'hard', 'hidden-pair': 'hard', 'naked-triple': 'hard', 'hidden-triple': 'hard',
-  'x-wing': 'expert', skyscraper: 'expert', 'xy-wing': 'expert', 'simple-coloring': 'extreme', 'x-chain': 'extreme',
+  'x-wing': 'expert', skyscraper: 'expert', 'xy-wing': 'expert', swordfish: 'expert', 'xyz-wing': 'expert',
+  'simple-coloring': 'extreme', 'x-chain': 'extreme', jellyfish: 'extreme',
 };
 
 export interface Rating { solvable: boolean; used: TechniqueId[]; level: Level | null }

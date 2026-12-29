@@ -1,6 +1,6 @@
 export type TechniqueId =
   | 'naked-single' | 'hidden-single' | 'naked-pair' | 'naked-triple' | 'hidden-pair' | 'hidden-triple'
-  | 'pointing' | 'box-line' | 'x-wing' | 'skyscraper' | 'xy-wing' | 'simple-coloring' | 'x-chain';
+  | 'pointing' | 'box-line' | 'x-wing' | 'swordfish' | 'jellyfish' | 'skyscraper' | 'xy-wing' | 'xyz-wing' | 'simple-coloring' | 'x-chain';
 
 /** values: 81 digits (0 = empty). cands: 81 bitmasks (bit d-1 = candidate d); 0 for filled cells. */
 export interface Board { values: number[]; cands: number[] }

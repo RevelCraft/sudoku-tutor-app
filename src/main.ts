@@ -12,7 +12,8 @@ import { save, load } from './storage';
 import { loadStats, recordSolve } from './stats';
 import { loadSettings, saveSettings } from './settings';
 import { solveBacktrack } from './solver/backtrack';
-import { LEVELS, techniqueName, type Target } from './generator/generate';
+import { LEVELS, rate, techniqueName, type Target } from './generator/generate';
+import SWORDFISH_BANK from './generator/swordfish-bank.json';
 import type { FromWorker } from './generator/worker';
 import { TECHNIQUES } from './solver';
 import { initTutor, openTutor, closeTutor, onCellTap, tutorView } from './ui/tutor';
@@ -389,7 +390,8 @@ function overlay(html: string, center = false, closable = true) {
   return o;
 }
 
-const TECH_OPTIONS = TECHNIQUES.filter((t) => !t.id.endsWith('single'));
+// Jellyfish is too rare to generate on demand: tutor and library only.
+const TECH_OPTIONS = TECHNIQUES.filter((t) => !t.id.endsWith('single') && t.id !== 'jellyfish');
 
 function showNew() {
   const inProgress = !game.solved && game.history.length > 0;
@@ -438,6 +440,14 @@ function confirmRestart() {
 const TIME_LIMIT_MS = 60000;
 
 function generateGame(target: Target, label: string) {
+  // Swordfish puzzles take too long to find on a phone, so they come from a pre-built set.
+  if (target.kind === 'technique' && target.technique === 'swordfish') {
+    const pick = SWORDFISH_BANK[Math.floor(Math.random() * SWORDFISH_BANK.length)];
+    game = newGame(pick, label, pick);
+    game.used = rate([...pick].map(Number)).used;
+    selected = -1; save(game); render();
+    return;
+  }
   const worker = new Worker(new URL('./generator/worker.ts', import.meta.url), { type: 'module' });
   const o = overlay(`<h2>Finding a puzzle</h2><p>${target.kind === 'level' ? `${label} difficulty` : `Needs ${label}`}</p>
     <div class="big" data-count>0</div><p class="small" data-status>puzzles checked</p>

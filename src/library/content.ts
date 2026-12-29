@@ -32,7 +32,7 @@ export const ENTRIES: Entry[] = [
   },
   {
     id: 'pointing', level: 'Medium',
-    summary: 'Inside a box, every candidate for a digit sits in the same row (or column). Remove that digit from the rest of that row outside the box.',
+    summary: 'Inside a box, every candidate for a digit sits in the same row (or column). Remove that digit from the rest of that row outside the box. Pointing and box/line reduction are both called intersection removal.',
     spot: [
       'Pick a box and a digit with 2 or 3 candidates in it.',
       'Check whether those candidates line up in one row or one column.',
@@ -42,7 +42,7 @@ export const ENTRIES: Entry[] = [
   },
   {
     id: 'box-line', level: 'Medium',
-    summary: 'Inside a row (or column), every candidate for a digit sits in the same box. Remove that digit from the rest of that box.',
+    summary: 'Inside a row (or column), every candidate for a digit sits in the same box. Remove that digit from the rest of that box. Pointing and box/line reduction are both called intersection removal.',
     spot: [
       'Pick a row or column and a digit with 2 or 3 candidates in it.',
       'Check whether those candidates all fall in one box.',
@@ -101,6 +101,27 @@ export const ENTRIES: Entry[] = [
     why: 'Each row needs the digit once, in one of its two cells. Either way, the digit lands on opposite corners of the rectangle, one in each column. Both columns are covered, so their other cells can\'t have it.',
   },
   {
+    id: 'swordfish', level: 'Expert',
+    summary: 'An X-wing on three lines. For one digit, three rows have it in only two or three spots, and all those spots fall in the same three columns. Remove the digit from the rest of those three columns. Works with rows and columns swapped.',
+    spot: [
+      'Pick a digit. Find rows where it has only two or three candidates.',
+      'Look for three such rows whose candidates, taken together, use only three columns. A row doesn\'t need a spot in every column: 2-2-2 patterns count.',
+      'Remove the digit from every other cell in those three columns.',
+    ],
+    why: 'Each of the three rows needs the digit once, and it can only go in the three columns. Three rows, three columns: the rows fill all three columns\' quota for the digit. No other cell in those columns can have it.',
+  },
+  {
+    id: 'jellyfish', level: 'Extreme',
+    summary: 'An X-wing on four lines. For one digit, four rows have it in two to four spots, all within the same four columns. Remove the digit from the rest of those columns. Rare: most boards solve another way first.',
+    spot: [
+      'Pick a digit. Find rows where it has two, three or four candidates.',
+      'Look for four rows whose candidates together use only four columns.',
+      'Remove the digit from every other cell in those four columns.',
+      'Tip: once the digit is placed in 2 or more rows, every jellyfish comes with a smaller fish (an X-wing or swordfish) in the other direction that removes the same candidates. Look for that one first.',
+    ],
+    why: 'The same count as an X-wing. Four rows each need the digit once, inside four columns, so those four columns get their digit from these rows. The rest of each column is empty of it.',
+  },
+  {
     id: 'skyscraper', level: 'Expert',
     summary: 'For one digit, two rows each have exactly two candidates. One end of each lines up in the same column, the other ends do not. Remove the digit from any cell that sees both of the unaligned ends.',
     spot: [
@@ -121,6 +142,16 @@ export const ENTRIES: Entry[] = [
       'Remove 2 from any cell that sees both pincers.',
     ],
     why: 'If the pivot is X, the {X,Z} pincer becomes Z. If the pivot is Y, the {Y,Z} pincer becomes Z. Either way one pincer is Z, so a cell that sees both can\'t be Z.',
+  },
+  {
+    id: 'xyz-wing', level: 'Expert',
+    summary: 'Like an XY-wing, but the pivot has three candidates {X,Y,Z}. The pincers {X,Z} and {Y,Z} each see the pivot. One of the three cells must be Z, so remove Z from cells that see all three.',
+    spot: [
+      'Find a cell with exactly three notes, say {2,5,8}. That is the pivot.',
+      'Find two cells it sees, each with two of its notes, sharing one digit: for example {2,8} and {5,8}. The shared digit is Z, here 8.',
+      'Remove Z only from cells that see the pivot and both pincers. Usually that means cells in the pivot\'s box, in line with one pincer.',
+    ],
+    why: 'If the pivot is Z, it holds Z. If it\'s X, the {X,Z} pincer becomes Z. If it\'s Y, the {Y,Z} pincer becomes Z. One of the three always holds Z. Because the pivot itself can be Z, a target must see the pivot too, which is why XYZ-wings remove fewer candidates than XY-wings.',
   },
   {
     id: 'simple-coloring', level: 'Extreme',

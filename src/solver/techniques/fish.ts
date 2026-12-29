@@ -1,6 +1,6 @@
 // X-wing, skyscraper: single-digit patterns built from rows/columns where a digit has exactly two spots.
 import type { Board, CheckResult, Instance, Technique } from '../types';
-import { COLS, ROWS, col, row, has, list, seenByAll, unitName, digitsOf, type Unit } from '../util';
+import { combos, COLS, ROWS, col, row, has, list, seenByAll, unitName, digitsOf, type Unit } from '../util';
 import { best, fail, pass, selectCount } from './common';
 
 type Orient = 'row' | 'column';
@@ -113,3 +113,66 @@ export const skyscraper: Technique = {
     return best(common.flatMap((d) => (['row', 'column'] as Orient[]).map((o) => skyscraperAttempt(b, o, d, cells))), 'skyscraper', '');
   },
 };
+
+// ---------- Swordfish / Jellyfish (an X-wing on 3 or 4 lines) ----------
+type FishId = 'swordfish' | 'jellyfish';
+const FISH_NAME: Record<FishId, string> = { swordfish: 'Swordfish', jellyfish: 'Jellyfish' };
+
+function fishInstance(b: Board, id: FishId, o: Orient, d: number, baseIdx: number[]): Instance | null {
+  const cells = baseIdx.flatMap((l) => spotsIn(b, lines(o)[l], d)).sort((x, y) => x - y);
+  const crossSet = [...new Set(cells.map((c) => crossIdx(o, c)))].sort((x, y) => x - y);
+  if (crossSet.length !== baseIdx.length) return null;
+  const xs = crossSet.map((i) => across(o)[i]);
+  const elims = xs.flatMap((x) => x.cells.filter((c) => !baseIdx.includes(lineIdx(o, c)) && has(b.cands[c], d))).map((cell) => ({ cell, digit: d }));
+  const n = baseIdx.length, cross = o === 'row' ? 'columns' : 'rows';
+  return {
+    technique: id, name: FISH_NAME[id], digits: [d], cells, elims, places: [],
+    explanation: `In ${list(baseIdx.map((l) => unitName(lines(o)[l])))}, ${d} only appears in ${list(xs.map(unitName))}. ` +
+      `Each of those ${n} ${o}s needs one ${d}, and they can only use these ${n} ${cross}, so the ${d}s for ${list(xs.map(unitName))} come from these ${o}s. ` +
+      `Remove ${d} from the rest of those ${cross}` + (elims.length ? `: ${list(elims.map((e) => e.cell))}.` : '.'),
+  };
+}
+
+function makeFish(id: FishId, n: number): Technique {
+  const name = FISH_NAME[id];
+  return {
+    id, name,
+    find(b) {
+      const out: Instance[] = [];
+      for (const o of ['row', 'column'] as Orient[]) for (let d = 1; d <= 9; d++) {
+        const ok = lines(o).map((u, i) => ({ i, k: spotsIn(b, u, d).length })).filter((x) => x.k >= 2 && x.k <= n).map((x) => x.i);
+        for (const base of combos(ok, n)) {
+          const inst = fishInstance(b, id, o, d, base);
+          if (inst && inst.elims.length) out.push(inst);
+        }
+      }
+      return out;
+    },
+    check(b, cells) {
+      if (cells.length < 2 * n || cells.length > n * n) {
+        return fail(id, [`A ${name} has ${2 * n} to ${n * n} cells: every spot for the digit in ${n} rows (or ${n} columns). You selected ${cells.length}.`], 0);
+      }
+      const common = digitsOf(cells.reduce((a, c) => a | b.cands[c], 0)).filter((d) => cells.every((c) => has(b.cands[c], d)));
+      if (!common.length) return fail(id, [`No candidate appears in every selected cell.`], 0.2);
+      const results: CheckResult[] = [];
+      for (const d of common) for (const o of ['row', 'column'] as Orient[]) {
+        const base = [...new Set(cells.map((c) => lineIdx(o, c)))];
+        const crossN = new Set(cells.map((c) => crossIdx(o, c))).size;
+        const cross = o === 'row' ? 'column' : 'row';
+        const label = `As a ${o}-based ${name} on ${d}`;
+        const msgs: string[] = [];
+        if (base.length !== n) msgs.push(`your cells sit in ${base.length} ${o}s, not ${n}.`);
+        if (crossN !== n) msgs.push(`they cover ${crossN} ${cross}s, not ${n}.`);
+        const missing = base.flatMap((l) => spotsIn(b, lines(o)[l], d).filter((c) => !cells.includes(c)));
+        if (missing.length) msgs.push(`${d} also appears in ${list(missing)}, in the same ${o}s. Every spot for ${d} in the base ${o}s must be part of the fish.`);
+        if (msgs.length) { results.push(fail(id, [`${label}: ${msgs.join(' And ')}`], 0.3 + 0.6 / (1 + msgs.length))); continue; }
+        const inst = fishInstance(b, id, o, d, base);
+        if (inst) results.push(pass(id, inst));
+      }
+      return best(results, id, '');
+    },
+  };
+}
+
+export const swordfish = makeFish('swordfish', 3);
+export const jellyfish = makeFish('jellyfish', 4);

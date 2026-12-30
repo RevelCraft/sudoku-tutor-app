@@ -8,7 +8,7 @@ import { cellName } from '../solver/util';
 import { openLibrary } from './library';
 
 /** Techniques the tutor covers so far. Add ids here as they're tested. */
-export const TUTOR_TECHS: TechniqueId[] = ['pointing', 'naked-pair', 'hidden-pair', 'x-wing', 'swordfish', 'jellyfish', 'skyscraper', 'xy-wing', 'xyz-wing', 'simple-coloring', 'x-chain'];
+export const TUTOR_TECHS: TechniqueId[] = ['pointing', 'naked-pair', 'hidden-pair', 'x-wing', 'swordfish', 'jellyfish', 'skyscraper', 'xy-wing', 'xyz-wing', 'simple-coloring', 'x-chain', 'x-cycle'];
 
 export interface TutorView {
   open: boolean; pattern: number[]; elims: CellDigit[]; selection: number[]; flagged: number[]; focus: number;

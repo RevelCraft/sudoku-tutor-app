@@ -1,6 +1,6 @@
 // Single-digit chains: Simple Coloring and X-Chains.
 import type { Board, Instance, Link, Technique } from '../types';
-import { UNITS, has, list, sees, seenByAll, unitName, digitsOf } from '../util';
+import { UNITS, cellName, has, list, sees, seenByAll, unitName, digitsOf } from '../util';
 import { best, fail, pass } from './common';
 
 /** Pairs of cells that are the only two spots for d in some row, column or box. */
@@ -205,5 +205,117 @@ export const xChain: Technique = {
         `The longest run found covers ${longest} of ${cells.length} cells. Start and end on a strong link: two cells that are the only spots for ${d} in a row, column or box.`],
       0.2 + 0.7 * (longest / cells.length));
     }), 'x-chain', '');
+  },
+};
+
+// ---------- X-Cycle (closed loops on one digit) ----------
+// Links around the loop alternate strong (=) and weak (-). A strong link may stand in a weak spot.
+// Continuous loop: every link alternates. Each weak link becomes strong, so cells that see both ends of a weak link lose d.
+// Discontinuous loop: alternation breaks at one cell X. Two strong links at X: X is d. Two weak links at X: X is not d.
+type CycleKind = 'continuous' | 'strong-break' | 'weak-break';
+interface Cycle { kind: CycleKind; path: number[]; strong: boolean[] } // strong[i]: link path[i] -> path[i+1 mod n]
+
+const MAX_CYCLE = 8;
+
+function cycleInstance(b: Board, d: number, cy: Cycle): Instance {
+  const { path, strong, kind } = cy;
+  const n = path.length;
+  const links: Link[] = path.map((a, i) => ({ a, b: path[(i + 1) % n], strong: strong[i] }));
+  const loop = links.map((l) => `${cellName(l.a)}${l.strong ? '=' : '-'}`).join('') + cellName(path[0]);
+  const base = { technique: 'x-cycle' as const, name: 'X-Cycle', digits: [d], cells: path.slice(), links };
+  if (kind === 'continuous') {
+    const elims = new Map<number, number>();
+    links.forEach((l) => { if (!l.strong) for (const c of seenByAll(b, [l.a, l.b], d)) if (!path.includes(c)) elims.set(c, d); });
+    const es = [...elims.keys()].sort((x, y) => x - y).map((cell) => ({ cell, digit: d }));
+    return { ...base, elims: es, places: [],
+      explanation: `For ${d}, the loop ${loop} alternates strong (=) and weak (-) links all the way round. ` +
+        `Going round, the cells alternate between holding ${d} and not, so each weak link has exactly one ${d} at its ends. ` +
+        `Any cell that sees both ends of a weak link can't be ${d}` + (es.length ? `: remove ${d} from ${list(es.map((e) => e.cell))}.` : '.') };
+  }
+  const x = path[0];
+  if (kind === 'strong-break') {
+    return { ...base, elims: [], places: [{ cell: x, digit: d }],
+      explanation: `For ${d}, the loop ${loop} alternates everywhere except at ${cellName(x)}, where two strong links meet. ` +
+        `If ${cellName(x)} were not ${d}, the first strong link would make its neighbor ${d}, and the flips around the loop would force the other neighbor to be empty, ` +
+        `which breaks the second strong link. So ${cellName(x)} must be ${d}.` };
+  }
+  return { ...base, elims: [{ cell: x, digit: d }], places: [],
+    explanation: `For ${d}, the loop ${loop} alternates everywhere except at ${cellName(x)}, where two weak links meet. ` +
+      `If ${cellName(x)} were ${d}, both neighbors would lose ${d}, and the strong links around the loop would then force two ${d}s that see each other. ` +
+      `So ${cellName(x)} can't be ${d}: remove it.` };
+}
+
+/** Every alternating loop through the given cells (all of them when `useAll`). */
+function findCycles(b: Board, d: number, nodes: number[], useAll: boolean, cap = 60): Cycle[] {
+  const out: Cycle[] = [];
+  const seen = new Set<string>();
+  const S = (a: number, c: number) => isStrong(b, a, c, d);
+  const W = (a: number, c: number) => sees(a, c);
+  const maxLen = useAll ? nodes.length : MAX_CYCLE;
+  for (const x of nodes) for (const first of [true, false]) {
+    const path = [x], strong: boolean[] = [];
+    const dfs = () => {
+      if (out.length >= cap) return;
+      const last = path[path.length - 1];
+      const want = strong.length % 2 === 0 ? first : !first; // type of the next link
+      if (path.length >= 3 && (!useAll || path.length === nodes.length)) {
+        // The closing link must have type `want` so the loop alternates at `last`.
+        const ok = want ? S(last, x) : W(last, x);
+        if (ok) {
+          let kind: CycleKind | null = null;
+          if (want !== first) kind = 'continuous';
+          else if (want && first) kind = 'strong-break';
+          else kind = 'weak-break';
+          const key = kind + ':' + [...path].sort((a, c) => a - c).join(',') + (kind === 'continuous' ? '' : ':' + x);
+          if (!seen.has(key)) { seen.add(key); out.push({ kind, path: path.slice(), strong: [...strong, want] }); }
+        }
+      }
+      if (path.length >= maxLen) return;
+      for (const y of nodes) {
+        if (path.includes(y)) continue;
+        if (want ? !S(last, y) : !W(last, y)) continue;
+        path.push(y); strong.push(want); dfs(); path.pop(); strong.pop();
+      }
+    };
+    dfs();
+  }
+  return out;
+}
+
+export const xCycle: Technique = {
+  id: 'x-cycle', name: 'X-Cycle',
+  find(b) {
+    const out: Instance[] = [];
+    for (let d = 1; d <= 9; d++) {
+      const nodes = [...adjacency(strongPairs(b, d)).keys()].sort((a, c) => a - c);
+      if (nodes.length < 4) continue;
+      for (const cy of findCycles(b, d, nodes, false)) {
+        // Shorter breaks are other techniques' work; keep loops of 4+ cells.
+        if (cy.path.length < 4 || (cy.kind !== 'continuous' && cy.path.length < 5)) continue;
+        const inst = cycleInstance(b, d, cy);
+        if (inst.elims.length || inst.places.length) out.push(inst);
+        if (out.length >= 40) return out;
+      }
+    }
+    return out;
+  },
+  check(b, cells) {
+    if (cells.length < 4) return fail('x-cycle', [`An X-cycle is a closed loop of at least 4 cells. You selected ${cells.length}.`], 0);
+    if (cells.length > 12) return fail('x-cycle', [`That's ${cells.length} cells. Select only the cells in the loop.`], 0);
+    const common = digitsOf(cells.reduce((a, c) => a & b.cands[c], 511));
+    if (!common.length) return fail('x-cycle', [`No candidate appears in every selected cell (${list(cells)}).`], 0.1);
+    const results = common.map((d) => {
+      const cys = findCycles(b, d, cells, true, 20);
+      if (!cys.length) {
+        const loose = cells.filter((c) => !cells.some((o) => isStrong(b, c, o, d)));
+        const why = loose.length
+          ? `${list(loose)} ${loose.length === 1 ? 'has' : 'have'} no strong link on ${d} to another selected cell.`
+          : `The cells can't be ordered into a loop where strong and weak links alternate.`;
+        return fail('x-cycle', [`On ${d}: ${why}`], 0.5 - loose.length / (2 * cells.length));
+      }
+      const pick = cys.map((cy) => cycleInstance(b, d, cy)).sort((a, c) => (c.elims.length + c.places.length) - (a.elims.length + a.places.length))[0];
+      return pass('x-cycle', pick);
+    });
+    return best(results, 'x-cycle', '');
   },
 };

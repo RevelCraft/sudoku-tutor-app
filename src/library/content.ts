@@ -177,6 +177,19 @@ export const ENTRIES: Entry[] = [
     ],
     why: 'Suppose the first end is not the digit. Its strong link forces the next cell to hold it. A weak link then rules the digit out of the cell after that, and the next strong link forces it into the one after that. The flip continues to the far end. So if the first end is empty, the last end holds the digit. At least one end holds it, so a cell that sees both ends can\'t.',
   },
+  {
+    id: 'x-cycle', level: 'Extreme',
+    summary: 'An X-chain that closes into a loop on one digit, with strong (=) and weak (-) links alternating. There are three cases. If the loop alternates all the way round, every weak link acts as strong. If it breaks at one cell, that cell either must be the digit or can\'t be.',
+    spot: [
+      'Pick a digit. Mark its strong links: pairs of cells that are the only two spots for it in a row, column or box.',
+      'Build a chain as for an X-chain, strong, weak, strong, weak, and look for a way back to the starting cell.',
+      'Continuous loop (even number of links, alternating everywhere): for each weak link, remove the digit from any other cell that sees both of its ends.',
+      'Two strong links meet at one cell, with an odd number of links in all: that cell is the digit. Place it.',
+      'Two weak links meet at one cell, with an odd number of links in all: that cell can\'t be the digit. Remove it.',
+      'A strong link can always stand in for a weak one. A weak link can never stand in for a strong one.',
+    ],
+    why: 'Going round a continuous loop, the cells alternate between holding the digit and not, so each weak link has the digit at exactly one end. That makes it a strong link, and anything seeing both ends loses the digit. In a broken loop, assume the opposite at the break cell and follow the flips round: you arrive back at the break with a contradiction, so the assumption was false.',
+  },
 ];
 
 export const entryFor = (id: TechniqueId) => ENTRIES.find((e) => e.id === id)!;

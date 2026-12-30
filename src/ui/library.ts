@@ -6,7 +6,7 @@ import type { Instance, TechniqueId } from '../solver/types';
 import { has } from '../solver/util';
 
 // Techniques about one digit: the example shows only that digit's candidates.
-const ONE_DIGIT: TechniqueId[] = ['hidden-single', 'pointing', 'box-line', 'x-wing', 'swordfish', 'jellyfish', 'skyscraper', 'simple-coloring', 'x-chain'];
+const ONE_DIGIT: TechniqueId[] = ['hidden-single', 'pointing', 'box-line', 'x-wing', 'swordfish', 'jellyfish', 'skyscraper', 'simple-coloring', 'x-chain', 'x-cycle'];
 
 // Capitalize the first letter, but leave cell names like r7c7 as they are.
 const cap = (s: string) => (/^r\dc\d/.test(s) ? s : s.charAt(0).toUpperCase() + s.slice(1));

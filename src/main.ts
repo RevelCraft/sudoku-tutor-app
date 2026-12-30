@@ -390,8 +390,8 @@ function overlay(html: string, center = false, closable = true) {
   return o;
 }
 
-// Jellyfish is too rare to generate on demand: tutor and library only.
-const TECH_OPTIONS = TECHNIQUES.filter((t) => !t.id.endsWith('single') && t.id !== 'jellyfish');
+// Jellyfish and X-Cycle: tutor and library only.
+const TECH_OPTIONS = TECHNIQUES.filter((t) => !t.id.endsWith('single') && t.id !== 'jellyfish' && t.id !== 'x-cycle');
 
 function showNew() {
   const inProgress = !game.solved && game.history.length > 0;

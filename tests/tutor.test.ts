@@ -5,8 +5,9 @@ import { scan, checkIdea } from '../src/solver/assist';
 import { TUTOR_TECHS } from '../src/ui/tutor';
 
 describe('tutor on real stuck boards', () => {
-  // Jellyfish never turns up first in 2,000 generated puzzles; its check is tested on the library's hand-built board.
-  for (const tech of TUTOR_TECHS.filter((t) => t !== 'jellyfish')) it(`${tech}: scan finds it, check confirms it, unknown-name picks it`, () => {
+  // Jellyfish and X-Cycle never come first in the solver (simpler steps win), so stuckAt can't reach them.
+  // Their checks are tested in fish-xyz.test.ts, xcycle.test.ts and the library examples.
+  for (const tech of TUTOR_TECHS.filter((t) => t !== 'jellyfish' && t !== 'x-cycle')) it(`${tech}: scan finds it, check confirms it, unknown-name picks it`, () => {
     const { givens, board, step } = stuckAt(tech, 42);
     const sol = solveBacktrack(givens)!;
     const s = scan(board.values, board.cands, givens, sol);

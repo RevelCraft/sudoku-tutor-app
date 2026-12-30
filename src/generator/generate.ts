@@ -17,7 +17,7 @@ const LEVEL_OF: Record<TechniqueId, Level> = {
   pointing: 'medium', 'box-line': 'medium',
   'naked-pair': 'hard', 'hidden-pair': 'hard', 'naked-triple': 'hard', 'hidden-triple': 'hard',
   'x-wing': 'expert', skyscraper: 'expert', 'xy-wing': 'expert', swordfish: 'expert', 'xyz-wing': 'expert',
-  'simple-coloring': 'extreme', 'x-chain': 'extreme', jellyfish: 'extreme',
+  'simple-coloring': 'extreme', 'x-chain': 'extreme', 'x-cycle': 'extreme', jellyfish: 'extreme',
 };
 
 export interface Rating { solvable: boolean; used: TechniqueId[]; level: Level | null }
